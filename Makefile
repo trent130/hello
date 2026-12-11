@@ -1,0 +1,52 @@
+# Self-verification entrypoint. Mirrors AGENTS.md and CI.
+# The local virtualenv lives in .venv (see AGENTS.md for how to create it).
+
+PYTHON ?= .venv/bin/python
+RUFF ?= .venv/bin/ruff
+APP ?=
+FILES ?= .
+
+# Django settings need a secret when no .env is present. If .env exists it is
+# the source of truth: python-dotenv loads it and does not override real env
+# vars, so exporting defaults here would shadow it. A caller-provided variable
+# always wins (the ?= assignments below).
+ifeq (,$(wildcard .env))
+export SECRET_KEY ?= dev-only-secret-key-not-for-production
+export DEBUG ?= True
+endif
+
+.PHONY: check migrate-check test test-app lint fmt frontend-lint frontend-types \
+	frontend-build frontend-check verify
+
+check:  ## Django system checks
+	$(PYTHON) manage.py check
+
+migrate-check:  ## Fail when models and migrations have drifted
+	$(PYTHON) manage.py makemigrations --check --dry-run
+
+test:  ## Full backend test suite
+	$(PYTHON) manage.py test
+
+test-app:  ## One app or test label: make test-app APP=payment
+	@test -n "$(APP)" || { echo "usage: make test-app APP=<django app or test label>"; exit 1; }
+	$(PYTHON) manage.py test $(APP)
+
+lint:  ## Python lint (ruff)
+	$(RUFF) check .
+
+fmt:  ## Auto-fix and format Python (pass FILES=<path> to limit)
+	$(RUFF) check --fix $(FILES)
+	$(RUFF) format $(FILES)
+
+frontend-lint:
+	cd frontend && NEXT_PUBLIC_API_BASE_URL=$${NEXT_PUBLIC_API_BASE_URL:-http://127.0.0.1:8000} npm run lint
+
+frontend-types:
+	cd frontend && npx tsc --noEmit
+
+frontend-build:
+	cd frontend && NEXT_PUBLIC_API_BASE_URL=$${NEXT_PUBLIC_API_BASE_URL:-http://127.0.0.1:8000} npm run build
+
+frontend-check: frontend-lint frontend-types frontend-build  ## Frontend lint + types + build
+
+verify: check migrate-check lint test frontend-check  ## Everything CI runs

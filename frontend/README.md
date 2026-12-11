@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Nyumba frontend
 
-## Getting Started
+Next.js 14 (App Router) + React 18 + TypeScript + Tailwind CSS. This is the UI
+for the Django API in the repository root.
 
-First, run the development server:
+## Requirements
+
+- Node 20 (`.nvmrc`) and npm
+- The backend running at `http://127.0.0.1:8000` (see the root README)
+
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`NEXT_PUBLIC_API_BASE_URL` (in `.env.local`) is the API origin. It is required
+for `npm run lint` and `npm run build` in production mode - `next.config.mjs`
+throws when it is missing, and non-local URLs must be HTTPS.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run dev     # development server on http://localhost:3000
+npm run lint    # ESLint (needs NEXT_PUBLIC_API_BASE_URL)
+npx tsc --noEmit  # TypeScript check
+npm run build   # production build
+npm start       # serve the production build
+```
 
-## Learn More
+## Layout
 
-To learn more about Next.js, take a look at the following resources:
+- `app/` - routes (App Router)
+- `app/Components/` - reusable UI
+- `app/libs/api.ts` - typed API client (all HTTP goes through it)
+- `app/type/` - shared TypeScript types
+- `app/Pages/` - legacy tree; do not add new routes there
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Docker
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The frontend image is built from this directory:
 
-## Deploy on Vercel
+```bash
+docker build --build-arg NEXT_PUBLIC_API_BASE_URL=http://localhost:8000 -t nyumba-frontend .
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+More: [root README](../README.md), [docs/development.md](../docs/development.md),
+[docs/api.md](../docs/api.md).

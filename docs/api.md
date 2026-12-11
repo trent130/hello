@@ -1,0 +1,92 @@
+# API
+
+The Django REST Framework API is served by the backend at
+`http://127.0.0.1:8000` in development. There is no generated OpenAPI schema
+yet (tracked as A-11 in `.agent/reviews/architecture.md`); this page describes
+the registered surface.
+
+## Conventions
+
+- **Auth:** JWT in HttpOnly cookies (or a `Bearer` header). Login/refresh:
+  `/user/api/v1/auth/login/`, `/user/api/v1/auth/refresh/`, logout:
+  `/user/logout/`.
+- **CSRF:** cookie-authenticated `POST`/`PUT`/`PATCH`/`DELETE` requests must
+  send the CSRF token. The frontend fetches one from `/user/get_csrf_token/`.
+- **Pagination:** DRF `PageNumberPagination`, page size 12.
+- **Errors:** DRF's standard shape - `{"detail": "..."}` for permission/HTTP
+  errors and field-keyed objects for serializer validation errors.
+- **Throttling:** anonymous 60/min, user 600/hour, plus scoped limits for
+  login (5/min), register (10/hour), refresh (30/min), payment (5/min),
+  payment callback (60/min), marketplace writes (30/min) and provider
+  applications (3/day).
+- **Trailing slashes** are generally expected (`APPEND_SLASH=True`).
+
+## Endpoints
+
+All paths below are relative to the backend root.
+
+### Health and admin
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| GET | `/health/` | public | Liveness/readiness; 200 when the DB answers, 503 otherwise. |
+| - | `/admin/` | staff | Django admin. |
+| - | `/api-auth/` | - | DRF browsable API login. |
+| POST | `/api/token/`, `/api/token/refresh/` | public | Deprecated JWT endpoints (cookie endpoints above are canonical). |
+
+### Marketplace (root URLconf -> `listing/urls.py`)
+
+Canonical paths under `/api/v1/`:
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| GET/POST | `/api/v1/listings/` | read public, write provider | List (published) / create a property. |
+| GET/PUT/PATCH/DELETE | `/api/v1/listings/<slug>/` | read public, write owner/staff | Property detail and management. |
+| GET/POST | `/api/v1/provider/listings/` | approved provider | The provider's own listings. |
+| PATCH | `/api/v1/listings/<slug>/moderate/` | staff | Moderation state. |
+| POST | `/api/v1/listings/<slug>/favorite/` | authenticated | Toggle favorite. |
+| GET | `/api/v1/favorites/` | authenticated | Saved properties. |
+| POST | `/api/v1/listings/<slug>/inquiries/` | authenticated | Create inquiry. |
+| POST | `/api/v1/listings/<slug>/offers/` | authenticated seeker | Create offer. |
+| GET | `/api/v1/account/inquiries/` | authenticated | Seeker's inquiries. |
+| GET | `/api/v1/account/offers/` | authenticated | Seeker's offers. |
+| PATCH | `/api/v1/account/offers/<id>/withdraw/` | authenticated | Withdraw offer. |
+| GET | `/api/v1/provider/inquiries/`, `/api/v1/provider/offers/` | approved provider | Provider inbox. |
+| PATCH | `/api/v1/provider/inquiries/<id>/`, `/api/v1/provider/offers/<id>/` | approved provider | Respond / accept / reject. |
+| GET | `/api/v1/notifications/`, POST `/api/v1/notifications/read/` | authenticated | Notifications. |
+| POST | `/create/device/` | authenticated | Register an FCM device. |
+
+Legacy aliases also exist (`/propertylist/`, `/property/<slug>/`,
+`/notifications`, `/notification/<id>/`, `/notification/read`). They are kept
+for compatibility only - do not build new clients against them.
+
+### Accounts (`/user/...`)
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| POST | `/user/register/`, `/user/api/v1/auth/register/` | public | Registration (legacy + canonical alias). |
+| POST | `/user/login/`, `/user/api/v1/auth/login/` | public | Set auth cookies. |
+| POST | `/user/api/v1/auth/refresh/` | public (refresh cookie + CSRF) | Rotate access/refresh tokens. |
+| GET | `/user/api/v1/auth/me/` | authenticated | Current user. |
+| POST | `/user/logout/` | public (cookies + CSRF) | Clear cookies / blacklist refresh token. |
+| GET/POST | `/user/api/v1/provider/applications/` | authenticated | Apply to become a provider. |
+| PATCH | `/user/api/v1/provider/applications/<id>/review/` | staff | Approve/reject. |
+| GET | `/user/profile/{client,agent,owner,tenant}/` | authenticated | Legacy profile views. |
+| GET | `/user/get_csrf_token/` | public | Bootstrap the CSRF cookie. |
+| GET/POST | `/user/verify/`, `/user/check_authentication/`, `/user/appointment/` | mixed | Verification, auth probe, appointment stub. |
+
+### Payments (`/payment/...`)
+
+See [payments.md](payments.md).
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| GET/POST | `/payment/intents/` | authenticated | List/create payment intents (`Idempotency-Key` required on POST). |
+| POST | `/payment/callback/mpesa/<token>/` | provider callback | Idempotent M-Pesa callback. |
+| GET | `/payment/`, `/payment/transactions/` | authenticated | The user's ledger rows. |
+
+### Orders (`/order/...`)
+
+Legacy cart/checkout endpoints (`/order/cart/`, `/order/checkout`,
+`/order/order`, ...). They require authentication and are not part of the
+payment-intent flow.

@@ -2,69 +2,65 @@
 
 ## Supported Versions
 
-We take security seriously and work hard to ensure the safety and integrity of the system. The following versions of the system are currently supported for security updates:
-
-| Version        | Supported          |
-| -------------- | ------------------ |
-| v1.0.x         | ✅ Supported        |
-| v0.x.x         | ❌ Not supported    |
-
----
+| Version | Supported |
+| --- | --- |
+| `main` / current release | ✅ Supported |
+| Older releases | ❌ Not supported |
 
 ## Reporting a Vulnerability
 
-If you discover any security vulnerabilities or potential threats within the real estate system, please follow the steps below:
+Please report security issues privately - **do not open a public issue**.
 
-1. **Do not open a public issue.**  
-   Instead, email us directly at **[security@greywolfx.com](mailto:security@greywolfx.com)** to ensure the vulnerability is addressed before any public disclosure.
+1. **Preferred:** use GitHub's private vulnerability reporting:
+   <https://github.com/bytecodediary/hello/security/advisories/new>.
+2. **Alternative:** email **security@greywolfx.com**. If you do not get an
+   acknowledgement within a week, try the GitHub advisory form again.
 
-2. Provide as much detail as possible to help us quickly understand and resolve the issue:
-   - A detailed description of the vulnerability.
-   - Steps to reproduce the vulnerability (if applicable).
-   - Any proof-of-concept (PoC) code or links.
-   - The potential impact and severity of the issue.
+Include as much detail as you can:
 
-3. We aim to acknowledge your email within **48 hours** and will work to resolve the issue promptly, providing patches and mitigations as necessary.
+- a description of the vulnerability and its impact;
+- steps to reproduce (or a proof of concept);
+- affected versions, endpoints or configuration;
+- logs or screenshots, with secrets redacted.
 
----
+Do not attach real credentials, customer data or live tokens.
 
-## Security Update Process
+## What to Expect
 
-We follow a responsible disclosure process:
-1. Vulnerabilities are confirmed internally, and patches are created.
-2. If necessary, we may request more details or work with the reporter to better understand the issue.
-3. After a fix is developed, it will be applied to the most recent version(s).
-4. A security advisory will be posted with details on the vulnerability and the patch.
-
----
+- We aim to acknowledge reports within **48 hours**.
+- We confirm the issue, prepare a fix and coordinate disclosure with you.
+- After a fix ships we publish a GitHub security advisory and credit the
+  reporter unless they prefer to stay anonymous.
+- Please give us a reasonable window before public disclosure.
 
 ## Scope
 
-The following areas are considered in-scope for security vulnerabilities:
-- Authentication and Authorization (e.g., user login, session handling)
-- Data integrity (e.g., database access control, data leaks)
-- API Security (e.g., access control, improper validation)
-- Code injections (e.g., SQL injection, command injection)
-- Access Control & Privilege Escalation
-- Cross-Site Scripting (XSS) and Cross-Site Request Forgery (CSRF)
-- Sensitive Data Exposure (e.g., PII, financial data)
+In scope:
 
-**Out-of-scope:**
-- Social engineering attacks (e.g., phishing)
-- DDoS (Distributed Denial of Service) attacks
-- Issues found on outdated versions not supported by us
+- Authentication and authorization (login, sessions, JWT cookies, CSRF)
+- Access control and privilege escalation
+- API validation and data exposure (PII, financial data)
+- Injection (SQL, command, template), XSS, SSRF
+- Payment handling and the M-Pesa callback path
+- Secrets or credentials committed to the repository
 
----
+Out of scope:
 
-## Security Best Practices
+- Social engineering and phishing
+- Denial-of-service / volumetric attacks
+- Issues in unsupported or outdated deployments
+- Findings that require a compromised developer machine
 
-To help ensure the security of your system, we recommend:
-- Keeping your system up to date with the latest versions.
-- Regularly auditing your own infrastructure for misconfigurations.
-- Using strong, unique passwords and enabling two-factor authentication (2FA) where possible.
+## Security Practices
 
----
+- Keep deployments current and audit your own infrastructure.
+- Use strong unique passwords and require 2FA for administrative accounts
+  before production launch.
+- Never commit `.env` files, keys or customer data; see `.gitignore`.
+- Report responsibly - good-faith research under this policy will not be
+  pursued legally.
 
 ## Thank You
 
-We deeply appreciate responsible security researchers who help us keep the system secure. All vulnerability reporters will be credited and thanked unless they wish to remain anonymous.
+We appreciate the security researchers who help keep Nyumba and its users
+safe. Reporters are credited in the advisory unless they ask not to be.

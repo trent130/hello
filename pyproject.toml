@@ -1,0 +1,57 @@
+[project]
+name = "hello"
+version = "0.1.0"
+description = "Kenyan real-estate marketplace: Django REST backend and Next.js frontend."
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+exclude = [
+    ".venv",
+    "frontend/node_modules",
+    "*/migrations/*",
+    "staticfiles",
+    "media",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "DJ"]
+ignore = [
+    # Long lines are pre-existing across the backend. `make fmt` wraps new code;
+    # the backend has not been reformatted as a whole.
+    "E501",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Pre-existing style debt in backend apps that are being cleaned up by separate
+# workstreams (see .agent/reviews/backend.md). Each entry is scoped to the rules
+# that app actually trips and should be deleted once the app is cleaned up.
+"core/*" = ["I001", "DJ008", "F401"]
+"listing/*" = ["I001", "DJ008", "DJ012", "F401", "F811"]
+"main/*" = ["I001", "F401"]
+"order/*" = ["I001", "DJ012", "B904"]
+"payment/*" = ["I001", "DJ008", "UP017"]
+"user/*" = ["I001", "DJ008", "DJ012"]
+
+[tool.coverage.run]
+source = ["."]
+omit = [
+    ".venv/*",
+    "*/migrations/*",
+    "*/tests.py",
+    "frontend/*",
+    "manage.py",
+    "main/asgi.py",
+    "main/wsgi.py",
+]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+]

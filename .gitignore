@@ -1,29 +1,53 @@
-node_modules
+# --- Python ---
 __pycache__/
 *.py[cod]
-main/__pycache__/
-hello/__pycache__/
-main/migrations/__pycache__/
-media/media/product_images/
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# --- Django runtime artifacts ---
 db.sqlite3
+*.sqlite3
+staticfiles/
+media/
+backups/
+
+# --- Environment and secrets ---
 .env
-core/__pycache__/
-core/migrations/__pycache__/
-property/migrations/__pycache__/
-property/__pycache__/
-order/__pycache__/
-payment/__pycache__/
-user/__pycache__/
-listing/__pycache__/
-payment/migrations/__pycache__/
-order/migrations/__pycache__/
-main/__pycache__/
-listing/migrations/__pycache__/
-frontend/__pycache__/
-frontend/__pycache__/
-main/__pycache__/
-.venv
+.env.*
+!.env.example
+!**/.env.example
+*.pem
 
+# --- Tooling caches and coverage ---
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
 
+# --- Node / Next.js ---
+node_modules/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
+# --- Logs, OS and editor files ---
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
 
+# --- Agent artifacts ---
+# Review reports (.agent/reviews) and fix logs (.agent/fixes) are tracked.
+# Only raw pentest output is ignored.
+.agent/pentest/artifacts/

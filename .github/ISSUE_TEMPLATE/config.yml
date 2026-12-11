@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/bytecodediary/hello/security/advisories/new
+    about: Report security issues privately - never in a public issue.
+  - name: Contributing guide
+    url: https://github.com/bytecodediary/hello/blob/main/CONTRIBUTING.md
+    about: Setup, verification matrix and pull request workflow.
+  - name: Documentation
+    url: https://github.com/bytecodediary/hello/tree/main/docs
+    about: Architecture, API, payments, deployment and development docs.

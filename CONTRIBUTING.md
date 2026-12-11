@@ -1,131 +1,92 @@
-# Contributing to the Real Estate System
+# Contributing to Nyumba
 
-We welcome contributions from the community! By following this guide, you can help improve the real estate system effectively.
+Thanks for helping improve the project. This guide covers the workflow; the
+detailed command reference lives in [docs/development.md](docs/development.md).
 
-## Table of Contents
-1. [How Can I Contribute?](#how-can-i-contribute)
-2. [Setting Up the Project Locally](#setting-up-the-project-locally)
-3. [Development Guidelines](#development-guidelines)
-4. [Submitting Changes](#submitting-changes)
-5. [Coding Style](#coding-style)
-6. [Pull Request Checklist](#pull-request-checklist)
-7. [Code of Conduct](#code-of-conduct)
+## Ways to contribute
 
----
+- **Bug reports** - open an issue with steps to reproduce, expected vs actual
+  behavior, logs and your environment.
+- **Feature requests** - describe the problem and why the change helps users.
+- **Documentation** - update the relevant file in `docs/`, or the README.
+- **Code** - pick an issue, or open one first for anything non-trivial.
 
-## How Can I Contribute?
+Security issues must **not** be filed publicly - see [SECURITY.md](SECURITY.md).
 
-### Reporting Bugs
-- Open a new issue in the [GitHub Issues](https://github.com/trent130/hello/issues) tab.
-- Include details like:
-  - The issue title (brief and descriptive).
-  - Steps to reproduce the problem.
-  - The expected vs actual behavior.
-  - Screenshots or logs (if applicable).
-  - The environment (operating system, browser, database, etc.).
+## Setting up
 
-### Suggesting Enhancements
-- Create a feature request under the Issues tab.
-- Describe the enhancement and the problem it solves.
-- Explain why this feature would be useful for users or developers.
+Prerequisites: Python 3.12, Node 20, npm.
 
-### Improving Documentation
-- Help us by improving or adding documentation in areas like API usage, installation instructions, or examples.
-- Feel free to open a pull request with updates to the `/docs` folder.
-
----
-
-## Setting Up the Project Locally
-
-1. **Fork the Repository:**
-   - Fork this repo to your own GitHub account.
-
-2. **Clone the Fork:**
-   ```bash
-   git clone https://github.com/trent130/hello.git
-   cd hello
-   ```
-
-### Install Dependencies:
-- **For backend (Django + DRF):**
-   ```bash
-   pip install -r requirements.txt
-   ```
-- **For frontend (Next.js):**
 ```bash
-npm install
-```
-### Set Up the Environment Variables:
- - Create a .env file in the project root for the backend and frontend settings.
+git clone https://github.com/bytecodediary/hello.git
+cd hello
 
-### Run Migrations:
-   ```bash
-   python manage.py migrate
-   ```
-Run the Development Servers:
-- **Backend (Django):**
-```bash
-python manage.py runserver
-```
-- **Frontend (Next.js):**
-```bash
-npm run dev
-```
-### Development Guidelines
-- **Feature Branches:**
-  - Always create a new branch from the main branch for any changes:
-   ```bash
-    git checkout -b feature/my-feature
-   ```
-   - Write Clear Commit Messages:
-     Keep your commit messages descriptive:
-     ```bash
-     git commit -m "Add user authentication API"
-     ```
-### Run  Tests:
-  - Ensure all tests pass before committing:
-    ```bash 
-    python manage.py test
-    ``` 
-### Keep Your Fork Updated:
-   - Sync your fork with the latest changes:
-    ```bash
-     git fetch upstream
-     git merge upstream/main
-    ```
-## Submitting Changes
-### Pull Requests:
-- Push your changes to your feature branch:
+python3.12 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+python manage.py migrate
 
-   ```bash
-   git push origin feature/my-feature
-   ```
- - Create a pull request (PR) on GitHub:
-    - Provide a detailed description of the changes.
-    - Reference any related issues (e.g., Closes #123).
-### Review Process:
- - All PRs will be reviewed by maintainers. Feedback may be provided for improvements.
- - Rebase and Resolve Conflicts: 
- - If your PR has conflicts, rebase on top of the latest main and resolve conflicts:
-   ```bash
-   git fetch upstream
-   git rebase upstream/main
-   ```
-### Coding Style
-- Python (Django Backend):
-  - Follow PEP 8 coding standards.
-  - Use descriptive variable and function names.
-  - Format code with tools like black and check linting with flake8.
-- JavaScript (Next.js Frontend):
-  - Follow Airbnb JavaScript Style Guide.
-  - Use prettier and eslint to maintain code consistency.
-- Commit Messages:
-  - Use present tense (“Fix bug” not “Fixed bug”).
-  - Limit the first line to 72 characters or less.
-### Pull Request Checklist
-   - My code follows the project’s coding style and best practices.
-   - I have updated/added documentation where needed.
-   - I have added relevant tests.
-   - All tests are passing locally.
-### Code of Conduct
-By contributing to this project, you agree to follow our Code of Conduct. We are committed to fostering an inclusive and respectful community.
+cd frontend
+npm ci
+cp .env.example .env.local
+```
+
+Run the two servers:
+
+```bash
+python manage.py runserver        # API on :8000
+cd frontend && npm run dev        # UI on :3000
+```
+
+## Verification matrix
+
+Run what your change touches, and `make verify` before opening a PR when
+feasible. `make` wraps these commands and supplies development
+`SECRET_KEY`/`DEBUG` defaults when no `.env` exists.
+
+| Check | Command |
+| --- | --- |
+| Django checks | `make check` |
+| Migration drift | `make migrate-check` |
+| Python lint | `make lint` |
+| Python format | `.venv/bin/ruff format --check <changed files>` |
+| Targeted tests | `make test-app APP=<app>` |
+| Full backend suite | `make test` |
+| Frontend lint | `make frontend-lint` |
+| Frontend types | `make frontend-types` |
+| Frontend build | `make frontend-build` |
+
+Notes:
+
+- Frontend commands run from `frontend/`; `NEXT_PUBLIC_API_BASE_URL` is
+  required for lint/build (the Makefile defaults it to
+  `http://127.0.0.1:8000`).
+- If you change models, run `python manage.py makemigrations` and commit the
+  migration with the model change.
+- If you add a setting, update `.env.example` (or `frontend/.env.example`).
+
+## Style
+
+- **Python:** ruff (`pyproject.toml`, line length 100, rules `E,F,I,UP,B,DJ`).
+  Run `make fmt` on files you changed; the backend has not been reformatted as a
+  whole, so avoid unrelated formatting churn.
+- **Frontend:** ESLint (`npm run lint`) and TypeScript (`npx tsc --noEmit`).
+  Match the existing component and file naming.
+- **Commits:** present tense, short imperative subject ("Add offer withdrawal").
+- Keep changes scoped; separate refactors from behavior changes.
+
+## Pull requests
+
+1. Branch from `main`: `git checkout -b feature/my-feature`.
+2. Make the change, add regression tests for bug fixes, update docs.
+3. Run the verification matrix.
+4. Push and open a PR using the template - describe what changed, how you
+   verified it, and any risk.
+5. Reference related issues (`Closes #123`). Maintainers review and may ask
+   for changes; rebase on `main` if it moved.
+
+## Code of conduct
+
+By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
+Report unacceptable behavior to the enforcement contact listed there.
