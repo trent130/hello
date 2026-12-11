@@ -1,6 +1,8 @@
+"use client";
+
 import React from 'react';
 import { useForm } from 'react-hook-form';
-import { Send, Loader2 } from 'lucide-react';
+import { Send } from 'lucide-react';
 
 type FormData = {
   name: string;
@@ -13,21 +15,15 @@ export default function ContactForm() {
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors },
     reset,
   } = useForm<FormData>();
 
-  const onSubmit = async (data: FormData) => {
-    try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      console.log('Form submitted:', data);
-      reset();
-      alert('Message sent successfully!');
-    } catch (error) {
-      console.error('Error submitting form:', error);
-      alert('Failed to send message. Please try again.');
-    }
+  const onSubmit = (data: FormData) => {
+    const subject = encodeURIComponent(data.subject);
+    const body = encodeURIComponent(`${data.message}\n\nFrom: ${data.name} <${data.email}>`);
+    window.location.href = `mailto:support@nyumba.co.ke?subject=${subject}&body=${body}`;
+    reset();
   };
 
   return (
@@ -106,21 +102,14 @@ export default function ContactForm() {
 
       <button
         type="submit"
-        disabled={isSubmitting}
-        className="inline-flex items-center justify-center w-full px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="inline-flex w-full items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 active:scale-[0.98] motion-reduce:active:scale-100"
       >
-        {isSubmitting ? (
-          <>
-            <Loader2 className="animate-spin -ml-1 mr-2 h-4 w-4" />
-            Sending...
-          </>
-        ) : (
-          <>
-            <Send className="-ml-1 mr-2 h-4 w-4" />
-            Send Message
-          </>
-        )}
+        <Send aria-hidden="true" className="-ml-1 mr-2 h-4 w-4" />
+        Send Message
       </button>
+      <p className="text-center text-xs text-gray-500">
+        This opens your email client with the message ready to send.
+      </p>
     </form>
   );
 }

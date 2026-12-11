@@ -1,29 +1,41 @@
-.card {
+.service-card {
     background-color: #fff;
     border: 1px solid #ddd;
     border-radius: 8px;
     padding: 20px;
     text-align: center;
-    width: 300px;
+    width: 100%;
+    max-width: 300px;
     height: auto;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    transition: transform 0.2s;
+    transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.card:hover {
-    transform: scale(1.05);
+@media (hover: hover) and (pointer: fine) {
+    .service-card:hover {
+        transform: scale(1.02);
+    }
 }
 
-.card h2 {
+@media (prefers-reduced-motion: reduce) {
+    .service-card {
+        transition: none;
+    }
+    .service-card:hover {
+        transform: none;
+    }
+}
+
+.service-card h2 {
     margin: 15px 0;
 }
 
-.card p {
+.service-card p {
     font-size: 14px;
     margin: 10px 0;
 }
 
-.card button {
+.service-card button {
     background-color: #bdb0c7;
     color: black;
     font-weight: bold;
@@ -31,5 +43,11 @@
     padding: 10px 20px;
     border-radius: 5px;
     cursor: pointer;
-    transition: background-color 0.2s;
+    transition: background-color 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .service-card button:hover {
+        background-color: #a89bb3;
+    }
 }

@@ -4,11 +4,10 @@ import { apiClient } from '@/app/libs/api';
 import type { OrderRecord } from '@/app/type/api';
 
 interface InvoicesTableProps {
-  query: string;
   currentPage: number;
 }
 
-export default function InvoicesTable({ query, currentPage }: InvoicesTableProps) {
+export default function InvoicesTable({ currentPage }: InvoicesTableProps) {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [totalCount, setTotalCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -20,12 +19,9 @@ export default function InvoicesTable({ query, currentPage }: InvoicesTableProps
 
     try {
       const params: Record<string, string> = { page: String(currentPage) };
-      if (query) {
-        params.search = query;
-      }
 
       const response = await apiClient.get<OrderRecord[] | { results: OrderRecord[]; count?: number }>(
-        '/order',
+        '/order/order',
         {
           authenticated: true,
           query: params,
@@ -45,7 +41,7 @@ export default function InvoicesTable({ query, currentPage }: InvoicesTableProps
     } finally {
       setLoading(false);
     }
-  }, [currentPage, query]);
+  }, [currentPage]);
 
   useEffect(() => {
     void fetchOrders();
@@ -77,7 +73,7 @@ export default function InvoicesTable({ query, currentPage }: InvoicesTableProps
   return (
     <div className="rounded-lg border bg-white shadow-sm">
       <div className="flex items-center justify-between px-4 py-3 text-sm text-muted-foreground">
-        <span>Showing {orders.length} of {formattedTotal ?? orders.length} invoices</span>
+        <span>Showing {orders.length} of {formattedTotal} invoices</span>
       </div>
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">

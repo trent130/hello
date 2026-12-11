@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   User,
   Home,
@@ -13,8 +14,8 @@ import {
   Shield,
   Info,
 } from 'lucide-react';
-import Header from '@/app/Components/Layouts/Header';
 import { apiClient } from '@/app/libs/api';
+import { useAuth } from '@/app/Pages/API/authCheck';
 import type { TenantProfileRecord } from '@/app/type/api';
 
 type ProfileTab =
@@ -27,12 +28,17 @@ type ProfileTab =
   | 'emergency';
 
 export default function TenantProfile() {
+  const { user, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<ProfileTab>('personal');
   const [profile, setProfile] = useState<TenantProfileRecord | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchProfile = useCallback(async () => {
+    if (!user) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       setError(null);
@@ -46,7 +52,7 @@ export default function TenantProfile() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     void fetchProfile();
@@ -75,11 +81,33 @@ export default function TenantProfile() {
     ];
   }, [profile]);
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <div className="mx-auto max-w-7xl px-4 pt-32">
+          <div className="h-10 w-64 animate-pulse rounded bg-muted motion-reduce:animate-none motion-reduce:animate-none" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <main className="mx-auto max-w-xl px-4 pb-16 pt-32 text-center">
+          <div className="rounded-2xl bg-white p-8 shadow-sm">
+            <h1 className="text-2xl font-bold text-gray-900">Tenant profile</h1>
+            <p className="mt-2 text-gray-600">Sign in to see your tenancy, payments, and documents.</p>
+            <Link href="/login?next=/Pages/profile" className="mt-5 inline-block rounded-lg bg-emerald-700 px-5 py-2.5 font-semibold text-white">Sign in</Link>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header />
-
-      <header className="bg-white shadow-sm py-10">
+      <header className="bg-white pb-10 pt-24 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
@@ -124,6 +152,7 @@ export default function TenantProfile() {
                   <li key={item.id}>
                     <button
                       onClick={() => setActiveTab(item.id as ProfileTab)}
+                      aria-pressed={activeTab === item.id}
                       className={`flex w-full items-center space-x-3 rounded-md px-4 py-2 text-sm ${
                         activeTab === item.id
                           ? 'bg-indigo-50 text-indigo-600'
@@ -142,11 +171,11 @@ export default function TenantProfile() {
           <div className="space-y-6 lg:col-span-3">
             {loading ? (
               <div className="rounded-lg bg-white p-6 shadow-sm">
-                <div className="h-6 w-1/3 animate-pulse rounded bg-muted" />
+                <div className="h-6 w-1/3 animate-pulse rounded bg-muted motion-reduce:animate-none" />
                 <div className="mt-4 space-y-2">
-                  <div className="h-4 w-full animate-pulse rounded bg-muted" />
-                  <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
-                  <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
+                  <div className="h-4 w-full animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                  <div className="h-4 w-1/2 animate-pulse rounded bg-muted motion-reduce:animate-none" />
                 </div>
               </div>
             ) : (
@@ -156,19 +185,19 @@ export default function TenantProfile() {
                     <h2 className="text-xl font-semibold mb-6">Personal Information</h2>
                     <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700">Full Name</label>
+                        <p className="block text-sm font-medium text-gray-700">Full Name</p>
                         <p className="mt-1 text-gray-900">{tenantName}</p>
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700">Email</label>
+                        <p className="block text-sm font-medium text-gray-700">Email</p>
                         <p className="mt-1 text-gray-900">{profile?.email ?? '—'}</p>
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700">Phone</label>
+                        <p className="block text-sm font-medium text-gray-700">Phone</p>
                         <p className="mt-1 text-gray-900">{profile?.phone_number ?? '—'}</p>
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700">Account Status</label>
+                        <p className="block text-sm font-medium text-gray-700">Account Status</p>
                         <div className="mt-1 flex items-center space-x-2">
                           <Shield className="h-5 w-5 text-indigo-500" />
                           <span className="text-sm text-gray-700">
@@ -185,11 +214,11 @@ export default function TenantProfile() {
                     <h2 className="text-xl font-semibold mb-6">Lease Details</h2>
                     <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700">Lease Agreement</label>
+                        <p className="block text-sm font-medium text-gray-700">Lease Agreement</p>
                         <p className="mt-1 text-gray-900">{profile?.lease_agreement ?? 'Not provided'}</p>
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700">Rent Status</label>
+                        <p className="block text-sm font-medium text-gray-700">Rent Status</p>
                         <p className="mt-1 text-gray-900">
                           {profile?.rent_status_summary
                             ? `${profile.rent_status_summary.payment_mode} • ${profile.rent_status_summary.price}`
@@ -250,7 +279,7 @@ export default function TenantProfile() {
                   <div className="rounded-lg bg-white p-6 shadow-sm">
                     <div className="mb-6 flex items-center justify-between">
                       <h2 className="text-xl font-semibold">Maintenance Requests</h2>
-                      <button className="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700">
+                      <button type="button" disabled title="Coming soon" className="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-60">
                         New Request
                       </button>
                     </div>
@@ -272,7 +301,7 @@ export default function TenantProfile() {
                             <p className="text-xs text-gray-500">Reference: {profile.lease_agreement}</p>
                           </div>
                         </div>
-                        <button className="text-indigo-600 hover:text-indigo-800">
+                        <button type="button" disabled title="Coming soon" className="text-indigo-600 disabled:cursor-not-allowed disabled:opacity-60">
                           View
                         </button>
                       </div>
@@ -289,36 +318,36 @@ export default function TenantProfile() {
                     <h2 className="text-xl font-semibold mb-6">Communication Preferences</h2>
                     <div className="space-y-6">
                       <div>
-                        <label className="text-base font-medium text-gray-900">Notification Methods</label>
+                        <p className="text-base font-medium text-gray-900">Notification Methods</p>
                         <div className="mt-4 space-y-4">
                           <div className="flex items-center">
-                            <input type="checkbox" className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" defaultChecked />
-                            <label className="ml-3 text-sm text-gray-700">Email notifications</label>
+                            <input id="pref-email" type="checkbox" className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" defaultChecked />
+                            <label htmlFor="pref-email" className="ml-3 text-sm text-gray-700">Email notifications</label>
                           </div>
                           <div className="flex items-center">
-                            <input type="checkbox" className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" defaultChecked />
-                            <label className="ml-3 text-sm text-gray-700">SMS notifications</label>
+                            <input id="pref-sms" type="checkbox" className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" defaultChecked />
+                            <label htmlFor="pref-sms" className="ml-3 text-sm text-gray-700">SMS notifications</label>
                           </div>
                           <div className="flex items-center">
-                            <input type="checkbox" className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
-                            <label className="ml-3 text-sm text-gray-700">Push notifications</label>
+                            <input id="pref-push" type="checkbox" className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                            <label htmlFor="pref-push" className="ml-3 text-sm text-gray-700">Push notifications</label>
                           </div>
                         </div>
                       </div>
                       <div>
-                        <label className="text-base font-medium text-gray-900">Notification Types</label>
+                        <p className="text-base font-medium text-gray-900">Notification Types</p>
                         <div className="mt-4 space-y-4">
                           <div className="flex items-center">
-                            <input type="checkbox" className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" defaultChecked />
-                            <label className="ml-3 text-sm text-gray-700">Payment reminders</label>
+                            <input id="pref-payment-reminders" type="checkbox" className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" defaultChecked />
+                            <label htmlFor="pref-payment-reminders" className="ml-3 text-sm text-gray-700">Payment reminders</label>
                           </div>
                           <div className="flex items-center">
-                            <input type="checkbox" className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" defaultChecked />
-                            <label className="ml-3 text-sm text-gray-700">Maintenance updates</label>
+                            <input id="pref-maintenance" type="checkbox" className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" defaultChecked />
+                            <label htmlFor="pref-maintenance" className="ml-3 text-sm text-gray-700">Maintenance updates</label>
                           </div>
                           <div className="flex items-center">
-                            <input type="checkbox" className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" defaultChecked />
-                            <label className="ml-3 text-sm text-gray-700">Building announcements</label>
+                            <input id="pref-announcements" type="checkbox" className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" defaultChecked />
+                            <label htmlFor="pref-announcements" className="ml-3 text-sm text-gray-700">Building announcements</label>
                           </div>
                         </div>
                       </div>
@@ -333,7 +362,7 @@ export default function TenantProfile() {
                       Emergency contact details not set yet.
                     </div>
                     <div className="mt-6">
-                      <button className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50">
+                      <button type="button" disabled title="Coming soon" className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm disabled:cursor-not-allowed disabled:opacity-60">
                         Update Emergency Contact
                       </button>
                     </div>

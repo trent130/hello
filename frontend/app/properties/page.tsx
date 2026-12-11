@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import PropertyCard from "../Components/property/PropertCard";
+import PropertyCard from "../Components/property/PropertyCard";
 import type { PaginatedResponse, PropertyRecord } from "../type/api";
 import { ApiError, apiClient } from "../libs/api";
 
@@ -39,6 +39,7 @@ function PropertiesContent() {
   const [data, setData] = useState<PaginatedResponse<PropertyRecord> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
 
   const currentPage = useMemo(() => searchParams.get("page") ?? "1", [searchParams]);
 
@@ -73,12 +74,18 @@ function PropertiesContent() {
         },
         signal: controller.signal,
       })
-      .then(setData)
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result);
+      })
       .catch((requestError: unknown) => {
         if (requestError instanceof DOMException && requestError.name === "AbortError") return;
-        setError(requestError instanceof ApiError ? requestError.message : "Properties could not be loaded.");
+        if (!controller.signal.aborted) {
+          setError(requestError instanceof ApiError ? requestError.message : "Properties could not be loaded.");
+        }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
     return () => controller.abort();
   }, [queryString, searchParams]);
@@ -101,6 +108,7 @@ function PropertiesContent() {
     if (!url) return;
     const nextUrl = new URL(url);
     router.push(`${pathname}${nextUrl.search}`);
+    resultsRef.current?.scrollIntoView({ block: "start" });
   }
 
   return (
@@ -173,18 +181,18 @@ function PropertiesContent() {
             </label>
           </div>
           <div className="mt-5 flex flex-wrap gap-3">
-            <button type="submit" className="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">Search properties</button>
+            <button type="submit" disabled={loading} className="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60">Search properties</button>
             <button type="button" onClick={resetFilters} className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Reset</button>
           </div>
         </form>
 
-        {loading ? <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"><div className="h-80 animate-pulse rounded-2xl bg-slate-200" /><div className="h-80 animate-pulse rounded-2xl bg-slate-200" /><div className="h-80 animate-pulse rounded-2xl bg-slate-200" /></div> : error ? (
+        {loading ? <div aria-busy="true" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"><span className="sr-only" role="status">Loading properties…</span><div className="h-80 animate-pulse rounded-2xl bg-slate-200 motion-reduce:animate-none" /><div className="h-80 animate-pulse rounded-2xl bg-slate-200 motion-reduce:animate-none" /><div className="h-80 animate-pulse rounded-2xl bg-slate-200 motion-reduce:animate-none" /></div> : error ? (
           <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800">{error}. Try adjusting your search.</div>
         ) : data?.results.length ? (
           <>
-            <div className="mb-4 flex items-center justify-between text-sm text-slate-600"><span>{data.count} properties found</span><span>Page {currentPage}</span></div>
+            <div ref={resultsRef} className="mb-4 flex items-center justify-between text-sm text-slate-600"><span aria-live="polite">{data.count} properties found</span><span>Page {currentPage}</span></div>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {data.results.map((property) => <PropertyCard key={property.slug} property={property} onClick={(slug) => router.push(`/properties/${encodeURIComponent(slug)}`)} />)}
+              {data.results.map((property) => <PropertyCard key={property.slug} property={property} />)}
             </div>
             <div className="mt-8 flex justify-center gap-3">
               <button disabled={!data.previous} onClick={() => movePage(data.previous)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40">Previous</button>

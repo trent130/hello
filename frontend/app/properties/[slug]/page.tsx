@@ -88,6 +88,7 @@ export default function PropertyPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [savingFavorite, setSavingFavorite] = useState(false);
 
   useEffect(() => {
     apiClient.get<PropertyRecord>(`/api/v1/listings/${encodeURIComponent(params.slug)}/`, { authenticated: false })
@@ -104,7 +105,8 @@ export default function PropertyPage() {
   }, [property, user]);
 
   async function toggleSaved() {
-    if (!property || !user) return;
+    if (!property || !user || savingFavorite) return;
+    setSavingFavorite(true);
     try {
       if (saved) {
         await apiClient.delete(`/api/v1/listings/${encodeURIComponent(property.slug)}/favorite/`);
@@ -115,11 +117,13 @@ export default function PropertyPage() {
       }
     } catch (requestError) {
       setError(requestError instanceof ApiError ? requestError.message : "The saved property could not be updated.");
+    } finally {
+      setSavingFavorite(false);
     }
   }
 
   if (loading) return <main className="min-h-screen bg-slate-50 px-6 pb-16 pt-32"><div className="mx-auto max-w-6xl animate-pulse"><div className="h-[30rem] rounded-2xl bg-slate-200" /></div></main>;
   if (error || !property) return <main className="min-h-screen bg-slate-50 px-6 pb-16 pt-32"><div className="mx-auto max-w-2xl rounded-2xl border border-red-200 bg-red-50 p-8 text-red-800">{error ?? "Property not found."}</div></main>;
 
-  return <main className="min-h-screen bg-slate-50 px-4 pb-16 pt-28 sm:px-6"><div className="mx-auto max-w-6xl"><div className="mb-5 flex items-center justify-between"><button onClick={() => router.back()} className="text-sm font-semibold text-slate-600 hover:text-slate-950">← Back to properties</button>{user && <button onClick={toggleSaved} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">{saved ? "Saved" : "Save property"}</button>}</div><PropertyDetails property={property} onBack={() => router.back()} /><div className="mt-8 grid gap-8 lg:grid-cols-2"><div className="space-y-8"><div className="rounded-2xl bg-emerald-50 p-6"><h2 className="text-xl font-semibold text-slate-950">A clearer way to move</h2><p className="mt-2 text-slate-700">Ask questions, request a viewing, and keep your property search in one place.</p></div><OfferForm property={property} /></div><InquiryForm property={property} /></div></div></main>;
+  return <main className="min-h-screen bg-slate-50 px-4 pb-16 pt-28 sm:px-6"><div className="mx-auto max-w-6xl"><div className="mb-5 flex items-center justify-between"><button onClick={() => router.back()} className="text-sm font-semibold text-slate-600 hover:text-slate-950">← Back to properties</button>{user && <button onClick={toggleSaved} disabled={savingFavorite} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60">{savingFavorite ? "Saving…" : saved ? "Saved" : "Save property"}</button>}</div><PropertyDetails property={property} onBack={() => router.back()} /><div className="mt-8 grid gap-8 lg:grid-cols-2"><div className="space-y-8"><div className="rounded-2xl bg-emerald-50 p-6"><h2 className="text-xl font-semibold text-slate-950">A clearer way to move</h2><p className="mt-2 text-slate-700">Ask questions, request a viewing, and keep your property search in one place.</p></div><OfferForm property={property} /></div><InquiryForm property={property} /></div></div></main>;
 }

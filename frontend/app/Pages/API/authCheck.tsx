@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import type { ComponentType } from "react";
 import { ApiError, apiClient } from "../../libs/api";
 
 interface AuthUser {
@@ -19,7 +18,7 @@ interface AuthContextValue {
   loading: boolean;
   error: string | null;
   logout: () => Promise<void>;
-  refreshAuth: () => Promise<void>;
+  refreshAuth: () => Promise<boolean>;
 }
 
 // Create context with default values
@@ -31,33 +30,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }): JSX.Element
   const [error, setError] = useState<string | null>(null);
   const isMounted = useRef(false);
 
-  const performCheck = useCallback(
-    async (): Promise<void> => {
-      if (typeof window === "undefined") return;
+  const performCheck = useCallback(async (): Promise<boolean> => {
+    if (typeof window === "undefined") return false;
 
-      try {
-        setLoading(true);
-        setError(null);
-        const userInfo = await apiClient.get<AuthUser>("/user/api/v1/auth/me/");
-        setUser(userInfo);
-      } catch (requestError) {
-        if (requestError instanceof ApiError && requestError.status === 401) {
-          try {
-            await apiClient.post("/user/api/v1/auth/refresh/");
-            setUser(await apiClient.get<AuthUser>("/user/api/v1/auth/me/"));
-            return;
-          } catch {
-            // The refresh cookie is absent or expired; treat the session as signed out.
-          }
-        }
-        setError(null);
+    try {
+      setLoading(true);
+      setError(null);
+      // apiFetch already retries once through /auth/refresh/ on a 401, so a single
+      // /me probe is enough here.
+      const userInfo = await apiClient.get<AuthUser>("/user/api/v1/auth/me/");
+      setUser(userInfo);
+      return true;
+    } catch (requestError) {
+      if (requestError instanceof ApiError && [401, 403].includes(requestError.status)) {
         setUser(null);
-      } finally {
-        setLoading(false);
+      } else {
+        // Offline/CORS/5xx: do not sign the user out of the UI for a transient error.
+        setError("We could not check your session. Check your connection and try again.");
       }
-    },
-    []
-  );
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (isMounted.current) return;
@@ -82,8 +77,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }): JSX.Element
     }
   };
 
-  const refreshAuth = async (): Promise<void> => {
-    await performCheck();
+  const refreshAuth = async (): Promise<boolean> => {
+    return performCheck();
   };
 
   const value: AuthContextValue = {
@@ -103,24 +98,4 @@ export const useAuth = (): AuthContextValue => {
     throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
-};
-
-export const withAuth = <P extends Record<string, unknown>>(WrappedComponent: ComponentType<P>) => {
-  const ComponentWithAuth = (props: P) => {
-    const { loading, error } = useAuth();
-
-    if (loading) {
-      return <div>Loading...</div>;
-    }
-
-    if (error) {
-      return <div>Error: {error}</div>;
-    }
-
-    return <WrappedComponent {...props} />;
-  };
-
-  ComponentWithAuth.displayName = `WithAuth(${WrappedComponent.displayName ?? WrappedComponent.name ?? "Component"})`;
-
-  return ComponentWithAuth;
 };

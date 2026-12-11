@@ -58,26 +58,6 @@ export interface PaginatedResponse<T> {
   results: T[];
 }
 
-export interface ApiErrorResponse {
-  detail?: string;
-  [key: string]: unknown;
-}
-
-export interface CartItemRecord {
-  slug: string;
-  property: number;
-  property_name: string;
-  property_price: number;
-  quantity: number;
-  line_total: number;
-}
-
-export interface CartRecord {
-  slug: string;
-  total_price: number;
-  items: CartItemRecord[];
-}
-
 export interface OrderItemRecord {
   slug: string;
   property: number;
@@ -105,22 +85,6 @@ export interface PaymentSummary {
   updated_at: string;
 }
 
-export interface TransactionRecord {
-  id: number;
-  amount: number;
-  date_paid: string;
-  transaction_desc: string;
-  status: string;
-  transaction_type: string;
-  payment: number;
-  payment_details: PaymentSummary;
-}
-
-export interface PaymentRecord extends PaymentSummary {
-  updated_at: string;
-  transactions: TransactionRecord[];
-}
-
 export interface PaymentIntentRecord {
   id: string;
   offer_id: number;
@@ -136,14 +100,6 @@ export interface PaymentIntentRecord {
   failure_reason: string;
   created_at: string;
   updated_at: string;
-}
-
-export interface NotificationRecord {
-  id: number;
-  message: string;
-  user: string;
-  received_at: string;
-  is_read: boolean;
 }
 
 export interface InquiryRecord {
@@ -177,12 +133,6 @@ export interface PropertyOfferRecord {
   seeker_email: string;
   created_at: string;
   updated_at: string;
-}
-
-export interface AuthCheckResponse {
-  authenticated: boolean;
-  username?: string;
-  email?: string;
 }
 
 export interface CustomUserRecord {

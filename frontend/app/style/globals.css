@@ -5,23 +5,28 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
-}
-@import url('https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap');
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #f8faf8;
-    --text: #0e140e;
-    --primary: #6f9972;
-    --secondary: #bdb0c7;
-    --accent: #ab899c;
-  }
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --input: #cbd5e1;
+  --ring: #059669;
 }
 
 body {
-  color: var(--text);
+  color: var(--foreground);
   background: var(--background);
-  font-family: "Figtree", sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @layer utilities {
@@ -30,14 +35,13 @@ body {
   }
 }
 
-.sidebar{
+.sidebar {
   position: relative;
   z-index: 1;
   height: 100%;
-  
 }
-.sidebar.fixed{
+
+.sidebar.fixed {
   position: fixed;
   top: 6%;
-
 }

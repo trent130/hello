@@ -1,0 +1,105 @@
+import type { NextRequest } from "next/server";
+
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
+const API_ORIGIN = configuredApiUrl.replace(/\/+$/, "");
+const API_URL_ORIGIN = new URL(API_ORIGIN).origin;
+
+const HOP_BY_HOP_HEADERS = [
+  "connection",
+  "keep-alive",
+  "proxy-authenticate",
+  "proxy-authorization",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+];
+
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const MAX_REDIRECTS = 2;
+
+function isBackendOrigin(url: URL): boolean {
+  return url.origin === API_URL_ORIGIN;
+}
+
+function toClientResponse(response: Response, requestMethod: string): Response {
+  const responseHeaders = new Headers();
+  response.headers.forEach((value, key) => {
+    if (!["set-cookie", "content-encoding", "content-length", "transfer-encoding"].includes(key)) {
+      responseHeaders.append(key, value);
+    }
+  });
+  // Multiple Set-Cookie headers must stay separate.
+  (response.headers.getSetCookie?.() ?? []).forEach((cookie) => responseHeaders.append("set-cookie", cookie));
+
+  return new Response(requestMethod === "HEAD" ? null : response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: responseHeaders,
+  });
+}
+
+/**
+ * Same-origin proxy to Django. Forwards the path exactly as received (including
+ * trailing slashes), follows only backend-origin redirects, and never leaks an
+ * upstream error as a 500.
+ */
+export async function proxyToBackend(request: NextRequest): Promise<Response> {
+  const pathname = request.nextUrl.pathname;
+  const backendPath = pathname.startsWith("/django") ? pathname.slice("/django".length) : pathname;
+
+  const headers = new Headers(request.headers);
+  headers.delete("host");
+  headers.delete("content-length");
+  // RFC 9110: headers named in `Connection` are hop-by-hop as well.
+  const connectionTokens = (headers.get("connection") ?? "")
+    .split(",")
+    .map((token) => token.trim().toLowerCase())
+    .filter(Boolean);
+  [...HOP_BY_HOP_HEADERS, ...connectionTokens].forEach((header) => headers.delete(header));
+  // Django's CSRF origin check compares Origin with the Host it sees.
+  if (headers.has("origin")) headers.set("origin", API_ORIGIN);
+  if (headers.has("referer")) headers.set("referer", `${API_ORIGIN}/`);
+
+  let method = request.method;
+  let body: ArrayBuffer | undefined = ["GET", "HEAD"].includes(method)
+    ? undefined
+    : await request.arrayBuffer();
+  let target = new URL(`${API_ORIGIN}${backendPath}${request.nextUrl.search}`);
+
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    let response: Response;
+    try {
+      response = await fetch(target, { method, headers, body, redirect: "manual" });
+    } catch {
+      return new Response(JSON.stringify({ detail: "The backend is not reachable." }), {
+        status: 502,
+        headers: { "content-type": "application/json" },
+      });
+    }
+
+    const location = response.headers.get("location");
+    if (!REDIRECT_STATUSES.has(response.status) || !location || hop === MAX_REDIRECTS) {
+      return toClientResponse(response, request.method);
+    }
+
+    const nextTarget = new URL(location, target);
+    if (!isBackendOrigin(nextTarget)) {
+      // Do not follow off-origin redirects; hand the 3xx back to the browser.
+      return toClientResponse(response, request.method);
+    }
+
+    // Match fetch's redirect semantics: 303 (and POST on 301/302) becomes GET.
+    if (response.status === 303 || ([301, 302].includes(response.status) && !["GET", "HEAD"].includes(method))) {
+      method = "GET";
+      body = undefined;
+      headers.delete("content-type");
+    }
+    target = nextTarget;
+  }
+
+  return new Response(JSON.stringify({ detail: "Too many backend redirects." }), {
+    status: 502,
+    headers: { "content-type": "application/json" },
+  });
+}

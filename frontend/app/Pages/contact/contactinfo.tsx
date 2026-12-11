@@ -11,9 +11,9 @@ export default function ContactInfo() {
           <div className="ml-4">
             <p className="text-sm font-medium text-gray-900">Address</p>
             <p className="text-sm text-gray-600 mt-1">
-              123 Business Street<br />
-              Suite 100<br />
-              New York, NY 10001
+              Kimathi Street<br />
+              Nairobi CBD<br />
+              Nairobi, Kenya
             </p>
           </div>
         </div>
@@ -22,7 +22,7 @@ export default function ContactInfo() {
           <Phone className="h-6 w-6 text-indigo-600 mt-1" />
           <div className="ml-4">
             <p className="text-sm font-medium text-gray-900">Phone</p>
-            <p className="text-sm text-gray-600 mt-1">+1 (555) 123-4567</p>
+            <p className="text-sm text-gray-600 mt-1">+254 700 000 000</p>
           </div>
         </div>
 
@@ -30,7 +30,7 @@ export default function ContactInfo() {
           <Mail className="h-6 w-6 text-indigo-600 mt-1" />
           <div className="ml-4">
             <p className="text-sm font-medium text-gray-900">Email</p>
-            <p className="text-sm text-gray-600 mt-1">contact@company.com</p>
+            <p className="text-sm text-gray-600 mt-1">support@nyumba.co.ke</p>
           </div>
         </div>
 

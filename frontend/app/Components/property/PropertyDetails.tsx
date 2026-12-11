@@ -21,10 +21,12 @@ export default function PropertyDetails({ property, onBack }: PropertyDetailsPro
     <div className="bg-white rounded-lg shadow-lg overflow-hidden">
       <div className="relative h-96">
         <button
+          type="button"
           onClick={onBack}
-          className="absolute top-4 left-4 z-10 bg-white p-2 rounded-full shadow-lg hover:bg-gray-100"
+          aria-label="Back to properties"
+          className="absolute top-4 left-4 z-10 bg-white p-2 rounded-full shadow-lg hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          <ArrowLeft className="h-6 w-6 text-gray-600" />
+          <ArrowLeft aria-hidden="true" className="h-6 w-6 text-gray-600" />
         </button>
         {primaryImage ? (
           <Image
@@ -131,7 +133,7 @@ export default function PropertyDetails({ property, onBack }: PropertyDetailsPro
             </div>
             <div className="flex items-center gap-2">
               <Mail className="h-4 w-4" />
-              <span>info@realestatehub.com</span>
+              <span>info@nyumba.co.ke</span>
             </div>
           </div>
         </section>

@@ -1,19 +1,20 @@
-footer{
-    position: relative;
-    height: auto;
-    margin-top: 100px;
-    background-color: transparents;
+footer {
+  position: relative;
+  height: auto;
+  margin-top: 100px;
+  background-color: transparent;
 }
-.topper{
-    top: -50px; 
-    right: 79px; 
-    height: 250px;
-    background-color: rgb(121, 121, 216);
-    width: 79%;
+
+.topper {
+  position: relative;
+  z-index: 1;
+  width: min(100% - 2rem, 1100px);
+  margin: -3rem auto 2rem;
+  background-color: #5d5dc4;
+  padding: 1.5rem;
 }
-.lower{
-    padding-top: 40vh;
-    width: 100%; /* Full width */
-    height: 100%;
-    bottom: 0;
+
+.lower {
+  width: 100%;
+  height: 100%;
 }

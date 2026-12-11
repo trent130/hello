@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Providers } from "./Components/providers";
+import { SiteChrome } from "./Components/Layouts/SiteChrome";
 import "./style/globals.css";
 
 const geistSans = localFont({
@@ -17,6 +18,18 @@ const geistMono = localFont({
 export const metadata: Metadata = {
   title: "Nyumba — Find a place to belong",
   description: "Discover trusted homes, land, and commercial property across Kenya.",
+  robots: { index: true, follow: true },
+  openGraph: {
+    title: "Nyumba — Find a place to belong",
+    description: "Discover trusted homes, land, and commercial property across Kenya.",
+    type: "website",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#059669",
 };
 
 export default function RootLayout({
@@ -27,10 +40,10 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
       >
         <Providers>
-          {children}
+          <SiteChrome>{children}</SiteChrome>
         </Providers>
       </body>
     </html>

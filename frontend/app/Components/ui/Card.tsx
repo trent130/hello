@@ -29,13 +29,13 @@ const Card: React.FC<CardProps> = ({ title, description, buttonText, onClick, im
     };
 
     return (
-        <div className="card  md:grid-cols-2 lg:grid-cols-3 gap-8 ml-5 min-h-96">
+        <div className="service-card md:grid-cols-2 lg:grid-cols-3 gap-8 ml-5 min-h-96">
             <div className="icon px-10">
                 <Image src={getImageSrc()} alt={title} width={140} height={140} />
             </div>
             <h2 className='text-black font-bold'>{title}</h2>
             <p className='text-black'>{description}</p>
-            <button onClick={onClick} className='text-red '>{buttonText}</button>
+            <button onClick={onClick} className='text-red-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'>{buttonText}</button>
         </div>
     );
 };

@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { NextRequest } from "next/server";
+
+type FetchArgs = [input: RequestInfo | URL, init?: RequestInit];
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function mockFetchSequence(responses: Array<Response | (() => Response)>) {
+  const calls: FetchArgs[] = [];
+  const mock = vi.fn(async (...args: FetchArgs) => {
+    calls.push(args);
+    const next = responses.shift();
+    if (!next) throw new Error(`Unexpected fetch call: ${String(args[0])}`);
+    return typeof next === "function" ? next() : next;
+  });
+  vi.stubGlobal("fetch", mock);
+  return { mock, calls };
+}
+
+async function loadProxy() {
+  const { proxyToBackend } = await import("./backendProxy");
+  return proxyToBackend;
+}
+
+function makeRequest(
+  url: string,
+  init?: { method?: string; headers?: HeadersInit }
+): NextRequest {
+  return {
+    method: init?.method ?? "GET",
+    nextUrl: new URL(url),
+    headers: new Headers(init?.headers),
+    arrayBuffer: async () => new ArrayBuffer(0),
+  } as unknown as NextRequest;
+}
+
+describe("proxyToBackend", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "http://127.0.0.1:8000");
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("passes an off-origin redirect through instead of following it", async () => {
+    const { calls } = mockFetchSequence([
+      new Response(null, { status: 302, headers: { location: "http://127.0.0.1:9999/landed" } }),
+    ]);
+    const proxyToBackend = await loadProxy();
+
+    const response = await proxyToBackend(makeRequest("http://localhost:3458/django/user/get_csrf_token/"));
+
+    expect(response.status).toBe(302);
+    expect(calls).toHaveLength(1);
+    expect(String(calls[0][0])).toBe("http://127.0.0.1:8000/user/get_csrf_token/");
+  });
+
+  it("follows a redirect that stays on the backend origin", async () => {
+    const { calls } = mockFetchSequence([
+      new Response(null, { status: 301, headers: { location: "http://127.0.0.1:8000/user/get_csrf_token/" } }),
+      jsonResponse({ csrfToken: "abc" }),
+    ]);
+    const proxyToBackend = await loadProxy();
+
+    const response = await proxyToBackend(makeRequest("http://localhost:3458/django/user/get_csrf_token"));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ csrfToken: "abc" });
+    expect(String(calls[1][0])).toBe("http://127.0.0.1:8000/user/get_csrf_token/");
+  });
+
+  it("returns 502 with a JSON body when the backend is unreachable", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    }));
+    const proxyToBackend = await loadProxy();
+
+    const response = await proxyToBackend(makeRequest("http://localhost:3458/django/user/get_csrf_token/"));
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ detail: "The backend is not reachable." });
+  });
+
+  it("strips headers named in the Connection header", async () => {
+    const { calls } = mockFetchSequence([jsonResponse({ ok: true })]);
+    const proxyToBackend = await loadProxy();
+
+    await proxyToBackend(
+      makeRequest("http://localhost:3458/django/user/get_csrf_token/", {
+        headers: {
+          connection: "X-Custom-Hop",
+          "X-Custom-Hop": "secret",
+          "X-Keep": "yes",
+        },
+      })
+    );
+
+    const forwarded = calls[0][1]?.headers as Headers;
+    expect(forwarded.get("x-custom-hop")).toBeNull();
+    expect(forwarded.get("connection")).toBeNull();
+    expect(forwarded.get("x-keep")).toBe("yes");
+  });
+
+  it("returns a bodyless response for HEAD", async () => {
+    mockFetchSequence([new Response("upstream body", { status: 200 })]);
+    const proxyToBackend = await loadProxy();
+
+    const response = await proxyToBackend(
+      makeRequest("http://localhost:3458/django/user/get_csrf_token/", { method: "HEAD" })
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body).toBeNull();
+  });
+});
