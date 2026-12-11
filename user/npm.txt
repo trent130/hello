@@ -1,4 +1,0 @@
-cd C:\Users\lawrence.wafula\Documents\node-v20.18.0-win-x64\node-v20.18.0-win-x64
-set PATH=%PATH%;C:\Users\lawrence.wafula\Documents\node-v20.18.0-win-x64\node-v20.18.0-win-x64
-3d modelling of the houses[random thought]#version2
-game engine in return

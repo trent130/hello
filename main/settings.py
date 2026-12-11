@@ -13,11 +13,15 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 from pathlib import Path
 from datetime import timedelta
 import os
+import sys
 import dotenv
 from decouple import config
 from django.core.exceptions import ImproperlyConfigured
+from urllib.parse import urlparse
 
 dotenv.load_dotenv()
+
+TESTING = "test" in sys.argv
 
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -28,18 +32,26 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = config('DEBUG', default=False, cast=bool)
+DEBUG = config("DEBUG", default=False, cast=bool)
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = config('SECRET_KEY', default='development-only-change-me' if DEBUG else '')
+SECRET_KEY = config("SECRET_KEY", default="development-only-change-me" if DEBUG else "")
 if not DEBUG and not SECRET_KEY:
-    raise ImproperlyConfigured('SECRET_KEY must be set when DEBUG is False.')
+    raise ImproperlyConfigured("SECRET_KEY must be set when DEBUG is False.")
+if not DEBUG and (
+    SECRET_KEY in {"replace-me", "development-only-change-me"} or len(SECRET_KEY) < 32
+):
+    raise ImproperlyConfigured(
+        "SECRET_KEY must be a unique value of at least 32 characters in production."
+    )
 
 ALLOWED_HOSTS = [
     host.strip()
-    for host in config('ALLOWED_HOSTS', default='localhost,127.0.0.1').split(',')
+    for host in config("ALLOWED_HOSTS", default="localhost,127.0.0.1").split(",")
     if host.strip()
 ]
+if not DEBUG and "*" in ALLOWED_HOSTS:
+    raise ImproperlyConfigured("ALLOWED_HOSTS must not contain '*' when DEBUG is False.")
 
 
 # Application definition
@@ -59,15 +71,14 @@ INSTALLED_APPS = [
     # added simplejwt for jason web token
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
-    "payment.daraja_config.DarajaConfig",
     # "django_guardians",
     "corsheaders",
     "user",
     "order",
     "payment",
-    'core',
-    'frontend',
-
+    "core",
+    # Push device registry. Delivery is not wired yet (see B-38 in the fix log).
+    "fcm_django",
 ]
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
@@ -78,7 +89,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    #video added user_api.apps 1:53
+    # video added user_api.apps 1:53
 ]
 
 ROOT_URLCONF = "main.urls"
@@ -86,7 +97,7 @@ ROOT_URLCONF = "main.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR / 'templates'],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -99,104 +110,180 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "main.wsgi.application" 
+WSGI_APPLICATION = "main.wsgi.application"
 AUTH_USER_MODEL = "user.CustomUser"
 
+RENDERER_CLASSES = ["rest_framework.renderers.JSONRenderer"]
+if DEBUG:
+    RENDERER_CLASSES.append("rest_framework.renderers.BrowsableAPIRenderer")
+
+_raw_num_proxies = config("NUM_PROXIES", default="").strip()
+if _raw_num_proxies:
+    try:
+        NUM_PROXIES = int(_raw_num_proxies)
+    except ValueError as exc:
+        raise ImproperlyConfigured("NUM_PROXIES must be an integer.") from exc
+else:
+    NUM_PROXIES = None
+
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': (
-        'user.authentication.CookieJWTAuthentication',
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "user.authentication.CookieJWTAuthentication",
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
-    'DEFAULT_PERMISSION_CLASSES': (
-        'rest_framework.permissions.IsAuthenticated',
+    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+    "DEFAULT_RENDERER_CLASSES": RENDERER_CLASSES,
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 12,
+    "NUM_PROXIES": NUM_PROXIES,
+    "DEFAULT_THROTTLE_CLASSES": (
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
     ),
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
-    'PAGE_SIZE': 12,
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "60/minute",
+        "user": "600/hour",
+        "login": "5/minute",
+        "register": "10/hour",
+        "refresh": "30/minute",
+        "payment": "5/minute",
+        "payment_callback": "60/minute",
+        "marketplace_write": "30/minute",
+        "provider_application": "3/day",
+    },
 }
 
 
+JWT_SIGNING_KEY = config("JWT_SIGNING_KEY", default="").strip() or SECRET_KEY
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=5),  # Adjust as needed
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),     # Adjust as needed
-    'ROTATE_REFRESH_TOKENS': True,                  # Allows refresh token rotation
-    'BLACKLIST_AFTER_ROTATION': True,               # Blacklist the rotated token
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=5),  # Adjust as needed
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),  # Adjust as needed
+    "ROTATE_REFRESH_TOKENS": True,  # Allows refresh token rotation
+    "BLACKLIST_AFTER_ROTATION": True,  # Blacklist the rotated token
+    "SIGNING_KEY": JWT_SIGNING_KEY,
 }
+
+FCM_DJANGO_SETTINGS = {
+    "DEFAULT_FIREBASE_APP": None,
+    "ONE_DEVICE_PER_USER": False,
+    "DELETE_INACTIVE_DEVICES": False,
+}
+# Push delivery stays a no-op until Firebase credentials are configured.
+FCM_PUSH_ENABLED = config("FCM_PUSH_ENABLED", default=False, cast=bool)
 
 CORS_ALLOWED_ORIGINS = [
     origin.strip()
     for origin in config(
-        'CORS_ALLOWED_ORIGINS',
-        default='http://127.0.0.1:3000,http://localhost:3000',
-    ).split(',')
+        "CORS_ALLOWED_ORIGINS",
+        default="http://127.0.0.1:3000,http://localhost:3000",
+    ).split(",")
     if origin.strip()
 ]
 
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in config(
-        'CSRF_TRUSTED_ORIGINS',
-        default='http://127.0.0.1:3000,http://localhost:3000',
-    ).split(',')
+        "CSRF_TRUSTED_ORIGINS",
+        default="http://127.0.0.1:3000,http://localhost:3000",
+    ).split(",")
     if origin.strip()
 ]
 
 CORS_ALLOW_CREDENTIALS = True
-AUTH_ACCESS_COOKIE = config('AUTH_ACCESS_COOKIE', default='realestate_access')
-AUTH_REFRESH_COOKIE = config('AUTH_REFRESH_COOKIE', default='realestate_refresh')
-AUTH_COOKIE_SECURE = config('AUTH_COOKIE_SECURE', default=not DEBUG, cast=bool)
-AUTH_COOKIE_SAMESITE = config('AUTH_COOKIE_SAMESITE', default='Lax')
-SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=not DEBUG, cast=bool)
-CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=not DEBUG, cast=bool)
-SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=not DEBUG, cast=bool)
-SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=31536000 if not DEBUG else 0, cast=int)
+AUTH_ACCESS_COOKIE = config("AUTH_ACCESS_COOKIE", default="realestate_access")
+AUTH_REFRESH_COOKIE = config("AUTH_REFRESH_COOKIE", default="realestate_refresh")
+AUTH_COOKIE_SECURE = config("AUTH_COOKIE_SECURE", default=not DEBUG, cast=bool)
+AUTH_COOKIE_SAMESITE = config("AUTH_COOKIE_SAMESITE", default="Lax")
+if AUTH_COOKIE_SAMESITE not in {"Lax", "Strict", "None"}:
+    raise ImproperlyConfigured("AUTH_COOKIE_SAMESITE must be Lax, Strict, or None.")
+if AUTH_COOKIE_SAMESITE == "None" and not AUTH_COOKIE_SECURE:
+    raise ImproperlyConfigured("AUTH_COOKIE_SECURE must be enabled when AUTH_COOKIE_SAMESITE=None.")
+SESSION_COOKIE_SECURE = config("SESSION_COOKIE_SECURE", default=not DEBUG, cast=bool)
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SECURE = config("CSRF_COOKIE_SECURE", default=not DEBUG, cast=bool)
+CSRF_COOKIE_SAMESITE = "Lax"
+SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=not DEBUG, cast=bool)
+SECURE_HSTS_SECONDS = config("SECURE_HSTS_SECONDS", default=31536000 if not DEBUG else 0, cast=int)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = config(
-    'SECURE_HSTS_INCLUDE_SUBDOMAINS',
-    default=not DEBUG,
+    "SECURE_HSTS_INCLUDE_SUBDOMAINS",
+    default=False,
     cast=bool,
 )
-SECURE_HSTS_PRELOAD = config('SECURE_HSTS_PRELOAD', default=not DEBUG, cast=bool)
+SECURE_HSTS_PRELOAD = config("SECURE_HSTS_PRELOAD", default=False, cast=bool)
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_REFERRER_POLICY = 'same-origin'
-X_FRAME_OPTIONS = 'DENY'
-EMAIL_BACKEND = config('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
-DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@nyumba.local')
-PAYMENT_PROVIDER = config('PAYMENT_PROVIDER', default='disabled').strip().lower()
-MPESA_CALLBACK_BASE_URL = config('MPESA_CALLBACK_BASE_URL', default='').strip().rstrip('/')
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+EMAIL_BACKEND = config(
+    "EMAIL_BACKEND",
+    default=(
+        "django.core.mail.backends.console.EmailBackend"
+        if DEBUG
+        else "django.core.mail.backends.smtp.EmailBackend"
+    ),
+)
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@nyumba.local")
+PAYMENT_PROVIDER = config("PAYMENT_PROVIDER", default="disabled").strip().lower()
+MPESA_CALLBACK_BASE_URL = config("MPESA_CALLBACK_BASE_URL", default="").strip().rstrip("/")
+MPESA_CALLBACK_MAX_BYTES = config("MPESA_CALLBACK_MAX_BYTES", default=16384, cast=int)
+MPESA_REQUEST_TIMEOUT_SECONDS = config("MPESA_REQUEST_TIMEOUT_SECONDS", default=15.0, cast=float)
+MPESA_CALLBACK_TTL_SECONDS = config("MPESA_CALLBACK_TTL_SECONDS", default=86400, cast=int)
 
 # Keep SQLite as the zero-configuration development default, but make the
 # production connection explicit through environment variables.
-DB_ENGINE = config('DB_ENGINE', default='django.db.backends.sqlite3').strip()
-if DB_ENGINE == 'sqlite':
-    DB_ENGINE = 'django.db.backends.sqlite3'
+DB_ENGINE = config("DB_ENGINE", default="django.db.backends.sqlite3").strip()
+if DB_ENGINE == "sqlite":
+    DB_ENGINE = "django.db.backends.sqlite3"
 
-if DB_ENGINE == 'django.db.backends.sqlite3':
+if DB_ENGINE == "django.db.backends.sqlite3":
     DATABASES = {
-        'default': {
-            'ENGINE': DB_ENGINE,
-            'NAME': config('DB_NAME', default=str(BASE_DIR / 'db.sqlite3')),
+        "default": {
+            "ENGINE": DB_ENGINE,
+            "NAME": config("DB_NAME", default=str(BASE_DIR / "db.sqlite3")),
         }
     }
 else:
-    DB_NAME = config('DB_NAME', default='').strip()
+    DB_NAME = config("DB_NAME", default="").strip()
     if not DB_NAME:
-        raise ImproperlyConfigured('DB_NAME must be set when using a non-SQLite database.')
+        raise ImproperlyConfigured("DB_NAME must be set when using a non-SQLite database.")
 
     DATABASES = {
-        'default': {
-            'ENGINE': DB_ENGINE,
-            'NAME': DB_NAME,
-            'USER': config('DB_USER', default=''),
-            'PASSWORD': config('DB_PASSWORD', default=''),
-            'HOST': config('DB_HOST', default=''),
-            'PORT': config('DB_PORT', default=''),
-            'CONN_MAX_AGE': config('DB_CONN_MAX_AGE', default=60, cast=int),
+        "default": {
+            "ENGINE": DB_ENGINE,
+            "NAME": DB_NAME,
+            "USER": config("DB_USER", default=""),
+            "PASSWORD": config("DB_PASSWORD", default=""),
+            "HOST": config("DB_HOST", default=""),
+            "PORT": config("DB_PORT", default=""),
+            "CONN_MAX_AGE": config("DB_CONN_MAX_AGE", default=60, cast=int),
         }
     }
 
-if config('USE_X_FORWARDED_PROTO', default=not DEBUG, cast=bool):
-    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_PROTO = config("USE_X_FORWARDED_PROTO", default=False, cast=bool)
+if USE_X_FORWARDED_PROTO:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
-APPEND_SLASH=True
+CACHE_URL = config("CACHE_URL", default="").strip()
+if CACHE_URL:
+    parsed_cache_url = urlparse(CACHE_URL)
+    if parsed_cache_url.scheme not in {"redis", "rediss"} or not parsed_cache_url.netloc:
+        raise ImproperlyConfigured("CACHE_URL must be a redis:// or rediss:// URL.")
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": CACHE_URL,
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "nyumba-local-cache",
+        }
+    }
+
+APPEND_SLASH = True
 
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
@@ -237,60 +324,62 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 STATICFILES_DIRS = [BASE_DIR / "static"] if (BASE_DIR / "static").exists() else []
 
-MEDIA_URL = config('MEDIA_URL', default='/media/')
-MEDIA_ROOT = Path(config('MEDIA_ROOT', default=str(BASE_DIR / 'media')))
+MEDIA_URL = config("MEDIA_URL", default="/media/")
+MEDIA_ROOT = Path(config("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 
-USE_S3 = config('USE_S3', default=False, cast=bool)
+USE_S3 = config("USE_S3", default=False, cast=bool)
 if USE_S3:
-    AWS_STORAGE_BUCKET_NAME = config('AWS_STORAGE_BUCKET_NAME', default='').strip()
-    AWS_ACCESS_KEY_ID = config('AWS_ACCESS_KEY_ID', default='').strip()
-    AWS_SECRET_ACCESS_KEY = config('AWS_SECRET_ACCESS_KEY', default='').strip()
+    AWS_STORAGE_BUCKET_NAME = config("AWS_STORAGE_BUCKET_NAME", default="").strip()
+    AWS_ACCESS_KEY_ID = config("AWS_ACCESS_KEY_ID", default="").strip()
+    AWS_SECRET_ACCESS_KEY = config("AWS_SECRET_ACCESS_KEY", default="").strip()
     if not all((AWS_STORAGE_BUCKET_NAME, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY)):
         raise ImproperlyConfigured(
-            'AWS_STORAGE_BUCKET_NAME, AWS_ACCESS_KEY_ID, and AWS_SECRET_ACCESS_KEY '
-            'must be set when USE_S3 is enabled.'
+            "AWS_STORAGE_BUCKET_NAME, AWS_ACCESS_KEY_ID, and AWS_SECRET_ACCESS_KEY "
+            "must be set when USE_S3 is enabled."
         )
 
-    AWS_S3_REGION_NAME = config('AWS_S3_REGION_NAME', default='').strip() or None
+    AWS_S3_REGION_NAME = config("AWS_S3_REGION_NAME", default="").strip() or None
     AWS_S3_FILE_OVERWRITE = False
     AWS_DEFAULT_ACL = None
-    AWS_QUERYSTRING_AUTH = config('AWS_QUERYSTRING_AUTH', default=True, cast=bool)
-    AWS_S3_SIGNATURE_VERSION = config('AWS_S3_SIGNATURE_VERSION', default='s3v4')
-    MEDIA_URL = config('AWS_S3_CUSTOM_DOMAIN', default='').strip()
+    AWS_QUERYSTRING_AUTH = config("AWS_QUERYSTRING_AUTH", default=True, cast=bool)
+    AWS_S3_SIGNATURE_VERSION = config("AWS_S3_SIGNATURE_VERSION", default="s3v4")
+    MEDIA_URL = config("AWS_S3_CUSTOM_DOMAIN", default="").strip()
     if not MEDIA_URL:
-        MEDIA_URL = f'{AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com'
-    if not MEDIA_URL.endswith('/'):
-        MEDIA_URL = f'{MEDIA_URL}/'
+        MEDIA_URL = f"{AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com"
+    if not MEDIA_URL.startswith(("http://", "https://")):
+        MEDIA_URL = f"https://{MEDIA_URL}"
+    if not MEDIA_URL.endswith("/"):
+        MEDIA_URL = f"{MEDIA_URL}/"
     STORAGES = {
-        'default': {'BACKEND': 'storages.backends.s3.S3Storage'},
-        'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+        "default": {"BACKEND": "storages.backends.s3.S3Storage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
     }
 else:
     STORAGES = {
-        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-        'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
     }
 
-LOG_LEVEL = config('LOG_LEVEL', default='INFO').upper()
+LOG_LEVEL = config("LOG_LEVEL", default="INFO").upper()
 LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'formatters': {
-        'default': {
-            'format': '{levelname} {asctime} {name} {message}',
-            'style': '{',
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "default": {
+            "format": "{levelname} {asctime} {name} {message}",
+            "style": "{",
         },
     },
-    'handlers': {
-        'console': {
-            'class': 'logging.StreamHandler',
-            'formatter': 'default',
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "default",
         },
     },
-    'loggers': {
-        'django': {'handlers': ['console'], 'level': LOG_LEVEL, 'propagate': False},
-        'django.request': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
-        'django.server': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+        "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        "django.server": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
 

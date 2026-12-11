@@ -3,34 +3,37 @@ from django.db import models
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.apps import apps
 import string
-import random
+import secrets
+
 
 def generate_unique_slug():
     length = 24
     characters = string.ascii_lowercase + string.digits
 
     while True:
-        slug = ''.join(random.choices(characters, k=length))
+        slug = "".join(secrets.choice(characters) for _ in range(length))
         if not slug_in_any_model(slug):
             return slug  # Return the unique slug once found
 
+
 def slug_in_any_model(slug):
-    Order = apps.get_model('order', 'Order')
-    Cart = apps.get_model('order', 'Cart')
-    Payment = apps.get_model('payment', 'Payment')
-    Transaction = apps.get_model('payment', 'Transaction')
-    OrderItem = apps.get_model('order', 'OrderItem')
-    CartItem = apps.get_model('order', 'CartItem')
-    
+    Order = apps.get_model("order", "Order")
+    Cart = apps.get_model("order", "Cart")
+    Payment = apps.get_model("payment", "Payment")
+    Transaction = apps.get_model("payment", "Transaction")
+    OrderItem = apps.get_model("order", "OrderItem")
+    CartItem = apps.get_model("order", "CartItem")
+
     return (
-        Order.objects.filter(slug=slug).exists() or
-        Cart.objects.filter(slug=slug).exists() or
-        Property.objects.filter(slug=slug).exists() or
-        Payment.objects.filter(slug=slug).exists() or 
-        Transaction.objects.filter(slug=slug).exists() or
-        OrderItem.objects.filter(slug=slug).exists() or
-        CartItem.objects.filter(slug=slug).exists()
+        Order.objects.filter(slug=slug).exists()
+        or Cart.objects.filter(slug=slug).exists()
+        or Property.objects.filter(slug=slug).exists()
+        or Payment.objects.filter(slug=slug).exists()
+        or Transaction.objects.filter(slug=slug).exists()
+        or OrderItem.objects.filter(slug=slug).exists()
+        or CartItem.objects.filter(slug=slug).exists()
     )
+
 
 class Property(models.Model):
     LISTING_TYPE_CHOICES = (
@@ -45,10 +48,10 @@ class Property(models.Model):
         ("commercial", "Commercial"),
         ("other", "Other"),
     )
-    status_choices =(
-    ("sold", "Sold"),
-    ("pending", "Pending"),
-    ("available", "Available"),
+    status_choices = (
+        ("sold", "Sold"),
+        ("pending", "Pending"),
+        ("available", "Available"),
     )
     MODERATION_STATUS_CHOICES = (
         ("draft", "Draft"),
@@ -60,7 +63,7 @@ class Property(models.Model):
     title = models.CharField(max_length=50)
     description = models.TextField()
     city = models.CharField(max_length=50)
-    status = models.CharField(max_length=20, choices=status_choices, default='available')
+    status = models.CharField(max_length=20, choices=status_choices, default="available")
     address = models.CharField(max_length=50)
     listed_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -96,24 +99,19 @@ class Property(models.Model):
         related_name="moderated_listings",
     )
     is_featured = models.BooleanField(default=False)
-    
+
     def __str__(self):
         return self.title
-    
+
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = generate_unique_slug()
-        
-        super().save(*args, **kwargs)
 
-    def save_stock(self, *args, **kwargs):
-        if self.stock < 1:
-            self.stock = 1
         super().save(*args, **kwargs)
 
     class Meta:
-        verbose_name = 'Property'
-        verbose_name_plural = 'Properties'
+        verbose_name = "Property"
+        verbose_name_plural = "Properties"
         indexes = [
             models.Index(fields=["moderation_status", "listing_type"]),
             models.Index(fields=["city", "county"]),
@@ -121,23 +119,28 @@ class Property(models.Model):
             models.Index(fields=["created_by"]),
         ]
 
+
 class Image(models.Model):
     image = models.ImageField(upload_to="properties/%Y/%m/")
     image_alt = models.TextField()
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="images")
     is_cover = models.BooleanField(default=False)
     display_order = models.PositiveSmallIntegerField(default=0)
-    
+
     def __str__(self):
         return self.image_alt
-       
+
+
 class PropertyFeature(models.Model):
-    property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='features')
+    property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="features")
     feature_name = models.CharField(max_length=200)
-    feature_value = models.IntegerField(default=0, validators=[MinValueValidator(0), MaxValueValidator(100)])
+    feature_value = models.IntegerField(
+        default=0, validators=[MinValueValidator(0), MaxValueValidator(100)]
+    )
 
     def __str__(self):
         return self.feature_name
+
 
 class Notification(models.Model):
     message = models.CharField(max_length=200)
@@ -145,18 +148,27 @@ class Notification(models.Model):
     received_at = models.DateTimeField(auto_now_add=True)
     user = models.ForeignKey("user.CustomUser", on_delete=models.CASCADE)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=["user", "is_read", "received_at"]),
+        ]
+
     def __str__(self):
         return self.message[:50]
 
 
 class Favorite(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="favorites")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="favorites"
+    )
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="favorited_by")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["user", "property"], name="unique_user_property_favorite"),
+            models.UniqueConstraint(
+                fields=["user", "property"], name="unique_user_property_favorite"
+            ),
         ]
         ordering = ["-created_at"]
 
@@ -176,7 +188,9 @@ class Inquiry(models.Model):
     )
 
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="inquiries")
-    seeker = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="property_inquiries")
+    seeker = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="property_inquiries"
+    )
     inquiry_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default="inquiry")
     message = models.TextField(max_length=2000)
     preferred_start = models.DateTimeField(null=True, blank=True)

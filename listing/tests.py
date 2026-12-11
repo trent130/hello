@@ -1,76 +1,80 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework import status
 from rest_framework.test import APIClient
 from user.models import CustomUser, Owner
-from .models import Notification, Property, PropertyFeature, Image, PropertyOffer
+from fcm_django.models import FCMDevice
+from .models import Favorite, Notification, Property, PropertyFeature, Image, PropertyOffer
+
 # from rest_framework.test import APITestCase
-from .serializers import PropertySerializer
+from .serializers import ImageSerializer, PropertySerializer
 from django.test.client import RequestFactory
 from django.core.files.uploadedfile import SimpleUploadedFile
+from unittest.mock import patch
+import struct
+import zlib
+
 
 # Create your tests here.
 class CustomUserTest(TestCase):
     def setUp(self):
         self.user = CustomUser.objects.create_user(
-            username='username',
-            email='email@gmail.com',
-            password='password'
+            username="username", email="email@gmail.com", password="password"
         )
 
     def test_user_creation(self):
-        self.assertEqual(self.user.email, 'email@gmail.com')
-        self.assertNotEqual(self.user.password, 'password')  # Password should be hashed
-        self.assertEqual(self.user.username, 'username')
+        self.assertEqual(self.user.email, "email@gmail.com")
+        self.assertNotEqual(self.user.password, "password")  # Password should be hashed
+        self.assertEqual(self.user.username, "username")
+
+
 class PropertyTest(TestCase):
     def setUp(self):
         self.user = CustomUser.objects.create_user(
-            username='username',
-            email='example@gmail.com',
-            password='password'
+            username="username", email="example@gmail.com", password="password"
         )
         self.property = Property.objects.create(
-            title='test name',
-            description='test description',
-            city='location',
-            status='available',
-            address='test address',
+            title="test name",
+            description="test description",
+            city="location",
+            status="available",
+            address="test address",
             price=100000,
             stock=1,
         )
         self.image = Image.objects.create(
-            image='path/to/image.png',
-            image_alt='test image alt',
+            image="path/to/image.png",
+            image_alt="test image alt",
             property=self.property,
         )
 
     def test_property_creation(self):
-        self.assertEqual(self.property.title, 'test name')
-        self.assertEqual(self.property.status, 'available')
+        self.assertEqual(self.property.title, "test name")
+        self.assertEqual(self.property.status, "available")
 
     def test_str(self):
-        self.assertEqual(str(self.property), 'test name')
+        self.assertEqual(str(self.property), "test name")
+
 
 class PropertyFeatureTest(TestCase):
     def setUp(self):
         self.property = Property.objects.create(
-            title='test name',
-            description='test description',
-            city='location',
-            address='test address',
+            title="test name",
+            description="test description",
+            city="location",
+            address="test address",
             price=100000,
         )
         self.feature = PropertyFeature.objects.create(
-            property=self.property,
-            feature_value=1,
-            feature_name='feature 1'
+            property=self.property, feature_value=1, feature_name="feature 1"
         )
 
     def test_feature_creation(self):
-        self.assertEqual(self.feature.feature_name, 'feature 1')
+        self.assertEqual(self.feature.feature_name, "feature 1")
         self.assertEqual(self.feature.feature_value, 1)
 
     def test_str(self):
-        self.assertEqual(str(self.feature), 'feature 1')
+        self.assertEqual(str(self.feature), "feature 1")
+
 
 # class property_feature_test(TestCase):
 #     def setUp(self):
@@ -93,7 +97,7 @@ class PropertyFeatureTest(TestCase):
 #             image = self.image,
 #             landlord = self.user,
 #         )
-        
+
 #         self.features = PropertyFeature.objects.create(
 #             property = self.property,
 #             property_name = 'test name',
@@ -104,147 +108,180 @@ class PropertyFeatureTest(TestCase):
 #         self.assertEqual(self.features.property.title, 'test name')
 #         self.assertEqual(self.features.proprty_name, 'test name')
 #         self.assertEqual(self.property.property_value, '3')
-    
+
 #     def feature_str_test(self):
 #         self.assertEqual(self.features.property_name, 'test name')
+
 
 class PropertySerializerTest(TestCase):
     def setUp(self):
         self.user = CustomUser.objects.create_user(
-            username='owner',
-            email='owner@gmail.com',
-            password='password'
+            username="owner", email="owner@gmail.com", password="password"
         )
         self.property = Property.objects.create(
-            title='House 1',
+            title="House 1",
             description="A great house",
-            city='Nairobi',
-            address='123 Main St',
+            city="Nairobi",
+            address="123 Main St",
             price=500000,
         )
         self.owner = Owner.objects.create(
-            owner=self.user,
-            properties=self.property,
-            phone_number='+254700045555'
+            owner=self.user, properties=self.property, phone_number="+254700045555"
         )
         self.image = Image.objects.create(
-            image='image.png',
-            image_alt='image alt',
-            property=self.property
+            image="image.png", image_alt="image alt", property=self.property
         )
 
-        PropertyFeature.objects.create(
-            property=self.property,
-            feature_name='pool',
-            feature_value=5
-        )
+        PropertyFeature.objects.create(property=self.property, feature_name="pool", feature_value=5)
 
     def test_serializer_fields(self):
         serializer = PropertySerializer(instance=self.property)
         data = serializer.data
         expected_fields = {
-            'slug', 'title', 'owners', 'description', 'price', 'currency',
-            'listing_type', 'property_type', 'status', 'moderation_status',
-            'bedrooms', 'bathrooms', 'area_sqm', 'city', 'county',
-            'neighborhood', 'address', 'listed_at', 'updated_at', 'images',
-            'features', 'created_by_name', 'is_featured',
+            "slug",
+            "title",
+            "owners",
+            "description",
+            "price",
+            "currency",
+            "listing_type",
+            "property_type",
+            "status",
+            "moderation_status",
+            "bedrooms",
+            "bathrooms",
+            "area_sqm",
+            "city",
+            "county",
+            "neighborhood",
+            "address",
+            "listed_at",
+            "updated_at",
+            "images",
+            "features",
+            "created_by_name",
+            "is_featured",
         }
         self.assertEqual(set(data.keys()), expected_fields)
 
     def test_create_property(self):
         data = {
-            'title': 'new place',
-            'description': 'new description',
-            'price': 300000,
-            'city': 'Nairobi',
-            'address': '456 Elm St',
-            'features': [{'feature_name': 'pool', 'feature_value': 1}],
-            'images': [],
+            "title": "new place",
+            "description": "new description",
+            "price": 300000,
+            "city": "Nairobi",
+            "address": "456 Elm St",
+            "features": [{"feature_name": "pool", "feature_value": 1}],
+            "images": [],
         }
         serializer = PropertySerializer(data=data)
         self.assertTrue(serializer.is_valid())
         property_instance = serializer.save()
-        self.assertEqual(property_instance.title, 'new place')
+        self.assertEqual(property_instance.title, "new place")
         self.assertEqual(property_instance.features.count(), 1)
         self.assertEqual(property_instance.images.count(), 0)
 
     def test_invalid_create_data(self):
         invalid_data = {
-            'title': '',
-            'description': 'description',
-            'price': 200000,
-            'city': 'Nairobi',
-            'address': '789 Oak St',
-            'features': [],
-            'images': [],
+            "title": "",
+            "description": "description",
+            "price": 200000,
+            "city": "Nairobi",
+            "address": "789 Oak St",
+            "features": [],
+            "images": [],
         }
         serializer = PropertySerializer(data=invalid_data)
         self.assertFalse(serializer.is_valid())
-        self.assertIn('title', serializer.errors)
+        self.assertIn("title", serializer.errors)
+
+    def test_image_upload_rejects_oversized_files(self):
+        upload = SimpleUploadedFile(
+            "oversized.png",
+            b"0" * (10 * 1024 * 1024 + 1),
+            content_type="image/png",
+        )
+        serializer = ImageSerializer(data={"image": upload, "image_alt": "Oversized image"})
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("image", serializer.errors)
+
+    def test_property_serializer_rejects_non_positive_prices(self):
+        serializer = PropertySerializer(
+            data={
+                "title": "Invalid place",
+                "description": "An invalid place",
+                "price": 0,
+                "city": "Nairobi",
+                "address": "Unknown",
+            }
+        )
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("price", serializer.errors)
+
+
 class PropertyUpdateTest(TestCase):
-   
     def setUp(self):
         self.factory = RequestFactory()
         self.user = CustomUser.objects.create_user(
-            username='updater',
-            email='updater@gmail.com',
-            password='password'
+            username="updater", email="updater@gmail.com", password="password"
         )
         self.property = Property.objects.create(
-            title='old title',
-            description='old description',
-            city='nakuru',
-            address='123, westside',
+            title="old title",
+            description="old description",
+            city="nakuru",
+            address="123, westside",
             price=4000000,
         )
         self.owner = Owner.objects.create(
-            owner=self.user,
-            properties=self.property,
-            phone_number='+254700045555'
+            owner=self.user, properties=self.property, phone_number="+254700045555"
         )
-        PropertyFeature.objects.create(property=self.property, feature_name='old feature', feature_value=1)
-        Image.objects.create(property=self.property, image_alt='old image', image='old image url')
-    
+        PropertyFeature.objects.create(
+            property=self.property, feature_name="old feature", feature_value=1
+        )
+        Image.objects.create(property=self.property, image_alt="old image", image="old image url")
+
     def test_update_property(self):
         updated_data = {
-            'slug': self.property.slug,
-            'title': 'new title',
-            'description': 'new description',
-            'price': 5000000,
-            'city': 'nairobi',
-            'address': '124, westside',
-            'features': [{'feature_name': 'updated pool', 'feature_value': 2}],
-            'images': [],
+            "slug": self.property.slug,
+            "title": "new title",
+            "description": "new description",
+            "price": 5000000,
+            "city": "nairobi",
+            "address": "124, westside",
+            "features": [{"feature_name": "updated pool", "feature_value": 2}],
+            "images": [],
         }
 
         serializer = PropertySerializer(self.property, data=updated_data)
-        
+
         self.assertTrue(serializer.is_valid())
         updated_instance = serializer.save()
 
-        self.assertEqual(updated_instance.title, 'new title')
-        self.assertEqual(updated_instance.description, 'new description')
+        self.assertEqual(updated_instance.title, "new title")
+        self.assertEqual(updated_instance.description, "new description")
         self.assertEqual(updated_instance.price, 5000000)
 
         self.assertEqual(updated_instance.features.count(), 1)
         self.assertEqual(updated_instance.images.count(), 0)
 
         feature = updated_instance.features.first()
-        self.assertEqual(feature.feature_name, 'updated pool')
+        self.assertEqual(feature.feature_name, "updated pool")
 
     def test_invalid_update_data(self):
         invalid_data = {
-            'title': '',
-            'description': 'invalid description',
-            'price': 'invalid price',
-            'features': [{'feature_name': 'pool', 'feature_value': 1}],
-            'images': [{'image_alt':'image update', 'image': 'image_url_update_invalid'}],
+            "title": "",
+            "description": "invalid description",
+            "price": "invalid price",
+            "features": [{"feature_name": "pool", "feature_value": 1}],
+            "images": [{"image_alt": "image update", "image": "image_url_update_invalid"}],
         }
 
         serializer = PropertySerializer(data=invalid_data)
         self.assertFalse(serializer.is_valid())
-        self.assertIn('price', serializer.errors)
-        self.assertIn('title', serializer.errors)
+        self.assertIn("price", serializer.errors)
+        self.assertIn("title", serializer.errors)
 
 
 class PropertyPermissionsApiTest(TestCase):
@@ -254,12 +291,18 @@ class PropertyPermissionsApiTest(TestCase):
             username="customer", email="customer@example.com", password="password"
         )
         self.provider = CustomUser.objects.create_user(
-            username="provider", email="provider@example.com", password="password",
-            user_type="landlord", provider_status="approved",
+            username="provider",
+            email="provider@example.com",
+            password="password",
+            user_type="landlord",
+            provider_status="approved",
         )
         self.other_provider = CustomUser.objects.create_user(
-            username="other-provider", email="other@example.com", password="password",
-            user_type="agent", provider_status="approved",
+            username="other-provider",
+            email="other@example.com",
+            password="password",
+            user_type="agent",
+            provider_status="approved",
         )
         self.property = Property.objects.create(
             title="Published home",
@@ -286,27 +329,35 @@ class PropertyPermissionsApiTest(TestCase):
 
     def test_customer_cannot_create_listing(self):
         self.client.force_authenticate(self.customer)
-        response = self.client.post("/api/v1/listings/", {
-            "title": "Unauthorized listing",
-            "description": "Should not be accepted",
-            "city": "Nairobi",
-            "address": "Kilimani",
-            "price": 200000,
-        }, format="json")
+        response = self.client.post(
+            "/api/v1/listings/",
+            {
+                "title": "Unauthorized listing",
+                "description": "Should not be accepted",
+                "city": "Nairobi",
+                "address": "Kilimani",
+                "price": 200000,
+            },
+            format="json",
+        )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_approved_provider_creates_pending_listing(self):
         self.client.force_authenticate(self.provider)
-        response = self.client.post("/api/v1/listings/", {
-            "title": "New listing",
-            "description": "A new provider listing",
-            "city": "Nairobi",
-            "address": "Kilimani",
-            "price": 200000,
-            "listing_type": "rent",
-            "property_type": "apartment",
-        }, format="json")
+        response = self.client.post(
+            "/api/v1/listings/",
+            {
+                "title": "New listing",
+                "description": "A new provider listing",
+                "city": "Nairobi",
+                "address": "Kilimani",
+                "price": 200000,
+                "listing_type": "rent",
+                "property_type": "apartment",
+            },
+            format="json",
+        )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         created = Property.objects.get(slug=response.data["slug"])
@@ -441,3 +492,266 @@ class PropertyPermissionsApiTest(TestCase):
         offer.refresh_from_db()
         self.assertEqual(offer.status, "withdrawn")
         self.assertEqual(Notification.objects.filter(user=self.provider).count(), 1)
+
+
+def png_header(width, height):
+    """A minimal PNG signature + IHDR chunk declaring the given dimensions."""
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    chunk = struct.pack(">I", len(ihdr)) + b"IHDR" + ihdr
+    chunk += struct.pack(">I", zlib.crc32(b"IHDR" + ihdr) & 0xFFFFFFFF)
+    return b"\x89PNG\r\n\x1a\n" + chunk
+
+
+class ImageValidationTest(TestCase):
+    def test_image_upload_rejects_decompression_bombs(self):
+        upload = SimpleUploadedFile(
+            "bomb.png",
+            png_header(20000, 20000),
+            content_type="image/png",
+        )
+        serializer = ImageSerializer(data={"image": upload, "image_alt": "Bomb image"})
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("image", serializer.errors)
+
+
+class PropertyUpdateConsistencyTest(TestCase):
+    def test_update_only_persists_fields_that_changed(self):
+        property_instance = Property.objects.create(
+            title="Original title",
+            description="Original description",
+            city="Nairobi",
+            address="Westlands",
+            price=500000,
+        )
+        stale_instance = Property.objects.get(pk=property_instance.pk)
+        Property.objects.filter(pk=property_instance.pk).update(title="Changed elsewhere")
+
+        serializer = PropertySerializer(
+            stale_instance,
+            data={"description": "New description"},
+            partial=True,
+        )
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        serializer.save()
+
+        property_instance.refresh_from_db()
+        self.assertEqual(property_instance.title, "Changed elsewhere")
+        self.assertEqual(property_instance.description, "New description")
+
+    def test_notification_has_a_user_read_index(self):
+        indexed_fields = {tuple(index.fields) for index in Notification._meta.indexes}
+
+        self.assertIn(("user", "is_read", "received_at"), indexed_fields)
+
+
+class MarketplaceApiTest(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.customer = CustomUser.objects.create_user(
+            username="customer",
+            email="customer@example.com",
+            password="password",
+        )
+        self.provider = CustomUser.objects.create_user(
+            username="provider",
+            email="provider@example.com",
+            password="password",
+            user_type="landlord",
+            provider_status="approved",
+        )
+        self.property = Property.objects.create(
+            title="Published home",
+            description="A published home",
+            city="Nairobi",
+            address="Westlands",
+            price=500000,
+            created_by=self.provider,
+            moderation_status="published",
+        )
+
+    def test_anonymous_listing_payload_hides_owner_phone_numbers(self):
+        Owner.objects.create(
+            owner=self.provider,
+            properties=self.property,
+            phone_number="+254700999888",
+        )
+
+        response = self.client.get("/api/v1/listings/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        owner_payload = response.data["results"][0]["owners"][0]
+        self.assertIsNone(owner_payload["phone_number"])
+
+    def test_owner_profile_exposes_the_owners_own_phone_number(self):
+        Owner.objects.create(
+            owner=self.provider,
+            properties=self.property,
+            phone_number="+254700999888",
+        )
+        self.client.force_authenticate(self.provider)
+
+        response = self.client.get("/user/profile/owner/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["phone_number"], "+254700999888")
+
+    def test_favorite_toggle_is_idempotent(self):
+        self.client.force_authenticate(self.customer)
+
+        first = self.client.post(f"/api/v1/listings/{self.property.slug}/favorite/")
+        second = self.client.post(f"/api/v1/listings/{self.property.slug}/favorite/")
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            Favorite.objects.filter(user=self.customer, property=self.property).count(),
+            1,
+        )
+
+    def test_provider_can_update_an_offer_response_without_a_status(self):
+        offer = PropertyOffer.objects.create(
+            property=self.property,
+            seeker=self.customer,
+            provider=self.provider,
+            amount=400000,
+        )
+        self.client.force_authenticate(self.provider)
+
+        response = self.client.patch(
+            f"/api/v1/provider/offers/{offer.pk}/",
+            {"provider_response": "Thanks, reviewing it."},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        offer.refresh_from_db()
+        self.assertEqual(offer.provider_response, "Thanks, reviewing it.")
+        self.assertEqual(offer.status, "submitted")
+
+    def test_notification_detail_is_not_found_for_another_user(self):
+        notification = Notification.objects.create(user=self.provider, message="Hello")
+        self.client.force_authenticate(self.customer)
+
+        self.assertEqual(
+            self.client.get(f"/notification/{notification.pk}/").status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.delete(f"/notification/{notification.pk}/").status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertTrue(Notification.objects.filter(pk=notification.pk).exists())
+
+    def test_mark_all_as_read_returns_an_object(self):
+        Notification.objects.create(user=self.customer, message="Unread")
+        self.client.force_authenticate(self.customer)
+
+        response = self.client.post("/api/v1/notifications/read/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIsInstance(response.data, dict)
+        self.assertIn("detail", response.data)
+        self.assertFalse(Notification.objects.filter(user=self.customer, is_read=False).exists())
+
+    def test_device_registration_is_scoped_to_the_user(self):
+        payload = {"registration_id": "device-token-1", "type": "android"}
+        self.client.force_authenticate(self.customer)
+
+        first = self.client.post("/create/device/", payload, format="json")
+        second = self.client.post("/create/device/", payload, format="json")
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(FCMDevice.objects.filter(registration_id="device-token-1").count(), 1)
+
+        self.client.force_authenticate(self.provider)
+        third = self.client.post("/create/device/", payload, format="json")
+
+        self.assertEqual(third.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class PushNotificationTest(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.customer = CustomUser.objects.create_user(
+            username="push-customer",
+            email="push-customer@example.com",
+            password="password",
+        )
+        self.provider = CustomUser.objects.create_user(
+            username="push-provider",
+            email="push-provider@example.com",
+            password="password",
+            user_type="landlord",
+            provider_status="approved",
+        )
+        self.property = Property.objects.create(
+            title="Push home",
+            description="A home",
+            city="Nairobi",
+            address="Westlands",
+            price=500000,
+            created_by=self.provider,
+            moderation_status="published",
+        )
+        FCMDevice.objects.create(user=self.provider, registration_id="push-token-1", type="android")
+        FCMDevice.objects.create(user=self.provider, registration_id="push-token-2", type="ios")
+
+    def submit_inquiry(self):
+        self.client.force_authenticate(self.customer)
+        return self.client.post(
+            f"/api/v1/listings/{self.property.slug}/inquiries/",
+            {"inquiry_type": "inquiry", "message": "Is this available?"},
+            format="json",
+        )
+
+    @override_settings(FCM_PUSH_ENABLED=True)
+    @patch.object(FCMDevice, "send_message")
+    def test_inquiry_sends_one_push_per_device(self, send_message):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.submit_inquiry()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(send_message.call_count, 2)
+
+    @override_settings(FCM_PUSH_ENABLED=True)
+    @patch.object(FCMDevice, "send_message")
+    def test_offer_update_pushes_to_the_seeker(self, send_message):
+        FCMDevice.objects.create(user=self.customer, registration_id="seeker-token", type="android")
+        offer = PropertyOffer.objects.create(
+            property=self.property,
+            seeker=self.customer,
+            provider=self.provider,
+            amount=400000,
+        )
+        self.client.force_authenticate(self.provider)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.patch(
+                f"/api/v1/provider/offers/{offer.pk}/",
+                {"status": "accepted"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(send_message.call_count, 1)
+
+    @override_settings(FCM_PUSH_ENABLED=True)
+    @patch.object(FCMDevice, "send_message", side_effect=Exception("firebase down"))
+    def test_push_failure_does_not_break_the_request(self, send_message):
+        with self.assertLogs("listing.notifications", level="ERROR"):
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.submit_inquiry()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(send_message.call_count, 2)
+        self.assertEqual(Notification.objects.filter(user=self.provider).count(), 1)
+
+    @patch.object(FCMDevice, "send_message")
+    def test_no_push_is_sent_when_push_is_disabled(self, send_message):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.submit_inquiry()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        send_message.assert_not_called()
