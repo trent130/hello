@@ -14,6 +14,15 @@ services:
       timeout: 5s
       retries: 10
 
+  cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build:
       context: .
@@ -24,10 +33,18 @@ services:
       DB_ENGINE: django.db.backends.postgresql
       DB_HOST: db
       DB_PORT: 5432
-      DEBUG: "False"
+      CACHE_URL: redis://cache:6379/1
+      # Production-like by default; export DEBUG=True for local debugging.
+      DEBUG: ${DEBUG:-False}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      # Cookie/HTTPS flags are deliberately not forced here: main/settings.py
+      # derives them from DEBUG (secure when DEBUG=False). .env.example pins
+      # them to False for plain-HTTP local development - set them True (or
+      # remove them from the env file) before exposing this stack over HTTPS.
     depends_on:
       db:
+        condition: service_healthy
+      cache:
         condition: service_healthy
     ports:
       - "8000:8000"
@@ -54,6 +71,11 @@ services:
         condition: service_healthy
     ports:
       - "3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   postgres_data:

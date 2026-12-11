@@ -1,13 +1,36 @@
+# Version control and CI
 .git
 .github
-.env
-db.sqlite3
-media
-staticfiles
+
+# Local Python environment and caches
+.venv
 __pycache__
 *.py[cod]
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+.coverage.*
+htmlcov
+coverage.xml
+
+# Local data and secrets - never bake these into an image
+.env
+.env.*
+db.sqlite3
+*.sqlite3
+backups
+media
+staticfiles
+
+# Agent artifacts
+.agent
+
+# Frontend build artifacts (the frontend has its own build context)
 frontend/node_modules
 frontend/.next
 frontend/.env*
 node_modules
+
+# Agent instructions, not needed at runtime
 AGENTS.md
