@@ -1,7 +1,7 @@
 from django.test import TestCase, override_settings
 from rest_framework import status
 from rest_framework.test import APIClient
-from user.models import CustomUser, Owner
+from user.models import CustomUser
 from fcm_django.models import FCMDevice
 from .models import Favorite, Notification, Property, PropertyFeature, Image, PropertyOffer
 
@@ -124,9 +124,7 @@ class PropertySerializerTest(TestCase):
             city="Nairobi",
             address="123 Main St",
             price=500000,
-        )
-        self.owner = Owner.objects.create(
-            owner=self.user, properties=self.property, phone_number="+254700045555"
+            created_by=self.user,
         )
         self.image = Image.objects.create(
             image="image.png", image_alt="image alt", property=self.property
@@ -233,9 +231,7 @@ class PropertyUpdateTest(TestCase):
             city="nakuru",
             address="123, westside",
             price=4000000,
-        )
-        self.owner = Owner.objects.create(
-            owner=self.user, properties=self.property, phone_number="+254700045555"
+            created_by=self.user,
         )
         PropertyFeature.objects.create(
             property=self.property, feature_name="old feature", feature_value=1
@@ -570,31 +566,14 @@ class MarketplaceApiTest(TestCase):
             moderation_status="published",
         )
 
-    def test_anonymous_listing_payload_hides_owner_phone_numbers(self):
-        Owner.objects.create(
-            owner=self.provider,
-            properties=self.property,
-            phone_number="+254700999888",
-        )
-
+    def test_anonymous_listing_payload_exposes_only_public_owner_info(self):
         response = self.client.get("/api/v1/listings/")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         owner_payload = response.data["results"][0]["owners"][0]
-        self.assertIsNone(owner_payload["phone_number"])
-
-    def test_owner_profile_exposes_the_owners_own_phone_number(self):
-        Owner.objects.create(
-            owner=self.provider,
-            properties=self.property,
-            phone_number="+254700999888",
-        )
-        self.client.force_authenticate(self.provider)
-
-        response = self.client.get("/user/profile/owner/")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["phone_number"], "+254700999888")
+        self.assertEqual(owner_payload["user"], "provider")
+        self.assertEqual(owner_payload["first_name"], "")
+        self.assertNotIn("phone_number", owner_payload)
 
     def test_favorite_toggle_is_idempotent(self):
         self.client.force_authenticate(self.customer)

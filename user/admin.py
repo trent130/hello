@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
-from .models import CustomUser, Owner, Client, Agent, ProviderApplication
+from .models import CustomUser, ProviderApplication
 
 
 class CustomUserChangeForm(UserChangeForm):
@@ -66,25 +66,6 @@ class CustomUserAdmin(UserAdmin):
     )
 
 
-class OwnerAdmin(admin.ModelAdmin):
-    list_display = ("owner", "phone_number", "properties")
-    list_filter = ("owner", "phone_number")
-    search_fields = ("owner", "phone_number")
-    ordering = ("-owner",)
-
-
-class ClientAdmin(admin.ModelAdmin):
-    list_display = ("customer", "dob", "phone_number", "has_paid")
-    list_filter = ("customer__username", "phone_number")
-    ordering = ("-customer__username",)
-
-
-class AgentAdmin(admin.ModelAdmin):
-    list_display = ("agent", "dob", "is_available", "phone_number")
-    list_filter = ("agent__username", "phone_number")
-    ordering = ("-agent__username",)
-
-
 class ProviderApplicationAdmin(admin.ModelAdmin):
     list_display = ("user", "requested_type", "status", "created_at", "reviewed_at")
     list_filter = ("requested_type", "status")
@@ -93,7 +74,4 @@ class ProviderApplicationAdmin(admin.ModelAdmin):
 
 
 admin.site.register(CustomUser, CustomUserAdmin)
-admin.site.register(Client, ClientAdmin)
-admin.site.register(Owner, OwnerAdmin)
-admin.site.register(Agent, AgentAdmin)
 admin.site.register(ProviderApplication, ProviderApplicationAdmin)

@@ -4,15 +4,11 @@ from django.contrib.auth.forms import ReadOnlyPasswordHashField
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.test import RequestFactory, TestCase, override_settings
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from datetime import timedelta
-
 from .admin import CustomUserAdmin
-from .models import Agent, Client, CustomUser, ProviderApplication, Tenant, Verification
-from .serializers import AppointmentSerializer, VerificationSerializer
+from .models import CustomUser, ProviderApplication
 
 
 class AuthenticationApiTest(TestCase):
@@ -268,123 +264,40 @@ class RegistrationApiTest(TestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("email", response.data)
 
-    def test_successful_registration_creates_the_user_and_tenant_profile(self):
+    def test_successful_registration_creates_only_the_user(self):
         response = self.register()
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         user = CustomUser.objects.get(email="new@example.com")
-        self.assertTrue(Tenant.objects.filter(name=user).exists())
+        self.assertEqual(user.user_type, "customer")
+        self.assertEqual(user.provider_status, "none")
+        self.assertFalse(hasattr(user, "tenant_profile"))
+        self.assertFalse(hasattr(user, "owners"))
+        self.assertFalse(hasattr(user, "agents"))
+        self.assertFalse(hasattr(user, "clients"))
 
 
-class ProfileApiTest(TestCase):
+class RemovedProfileEndpointsTest(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.user = CustomUser.objects.create_user(
-            username="profile-user",
-            email="profile@example.com",
+            username="legacy-user",
+            email="legacy@example.com",
             password="password123",
-        )
-        self.other = CustomUser.objects.create_user(
-            username="other-user",
-            email="other@example.com",
-            password="password123",
-        )
-
-    def test_agent_profile_includes_the_nested_user(self):
-        Agent.objects.create(agent=self.user, dob=timezone.now() - timedelta(days=30 * 365))
-        self.client.force_authenticate(self.user)
-
-        response = self.client.get("/user/profile/agent/")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["user"]["username"], "profile-user")
-
-    def test_client_profile_includes_the_nested_user(self):
-        Client.objects.create(
-            customer=self.user,
-            dob=timezone.now() - timedelta(days=30 * 365),
-            phone_number="+254700111222",
         )
         self.client.force_authenticate(self.user)
 
-        response = self.client.get("/user/profile/client/")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["tenant"]["username"], "profile-user")
-
-    def test_profile_endpoints_return_404_without_a_profile(self):
-        self.client.force_authenticate(self.user)
-
-        for path in ("/user/profile/agent/", "/user/profile/client/", "/user/profile/owner/"):
-            self.assertEqual(self.client.get(path).status_code, status.HTTP_404_NOT_FOUND)
-
-    def test_a_user_cannot_have_two_agent_profiles(self):
-        Agent.objects.create(agent=self.user, dob=timezone.now() - timedelta(days=30 * 365))
-
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                Agent.objects.create(agent=self.user, dob=timezone.now() - timedelta(days=30 * 365))
-
-    def test_appointment_serializer_can_be_instantiated(self):
-        self.assertIsNotNone(AppointmentSerializer())
-
-
-class TenantProfileApiTest(TestCase):
-    def setUp(self):
-        self.client = APIClient()
-        self.user = CustomUser.objects.create_user(
-            username="tenant-user",
-            email="tenant@example.com",
-            password="password123",
-        )
-
-    def test_get_does_not_create_a_tenant_profile(self):
-        self.client.force_authenticate(self.user)
-
-        response = self.client.get("/user/profile/tenant/")
-
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertFalse(Tenant.objects.filter(name=self.user).exists())
-
-    def test_get_returns_the_existing_tenant_profile(self):
-        Tenant.objects.create(name=self.user, email=self.user.email)
-        self.client.force_authenticate(self.user)
-
-        response = self.client.get("/user/profile/tenant/")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["email"], self.user.email)
-
-
-class VerificationSerializerTest(TestCase):
-    def test_protected_fields_are_read_only(self):
-        user = CustomUser.objects.create_user(
-            username="verify-user",
-            email="verify@example.com",
-            password="password123",
-        )
-        other = CustomUser.objects.create_user(
-            username="verify-other",
-            email="verify-other@example.com",
-            password="password123",
-        )
-        verification = Verification.objects.create(
-            user=user,
-            expires=timezone.now() + timedelta(days=1),
-        )
-
-        serializer = VerificationSerializer(
-            verification,
-            data={
-                "user": other.pk,
-                "status": "verified",
-                "expires": (timezone.now() + timedelta(days=3650)).isoformat(),
-            },
-            partial=True,
-        )
-
-        self.assertTrue(serializer.is_valid(), serializer.errors)
-        self.assertEqual(serializer.validated_data, {})
+    def test_retired_profile_endpoints_return_404(self):
+        for path in (
+            "/user/profile/agent/",
+            "/user/profile/client/",
+            "/user/profile/owner/",
+            "/user/profile/tenant/",
+            "/user/appointment/",
+            "/user/verify/",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, status.HTTP_404_NOT_FOUND)
 
 
 class CustomUserAdminTest(TestCase):

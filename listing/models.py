@@ -17,21 +17,13 @@ def generate_unique_slug():
 
 
 def slug_in_any_model(slug):
-    Order = apps.get_model("order", "Order")
-    Cart = apps.get_model("order", "Cart")
     Payment = apps.get_model("payment", "Payment")
     Transaction = apps.get_model("payment", "Transaction")
-    OrderItem = apps.get_model("order", "OrderItem")
-    CartItem = apps.get_model("order", "CartItem")
 
     return (
-        Order.objects.filter(slug=slug).exists()
-        or Cart.objects.filter(slug=slug).exists()
-        or Property.objects.filter(slug=slug).exists()
+        Property.objects.filter(slug=slug).exists()
         or Payment.objects.filter(slug=slug).exists()
         or Transaction.objects.filter(slug=slug).exists()
-        or OrderItem.objects.filter(slug=slug).exists()
-        or CartItem.objects.filter(slug=slug).exists()
     )
 
 

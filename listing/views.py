@@ -28,7 +28,6 @@ from .notifications import queue_push_notification
 PROPERTY_PREFETCHES = (
     "images",
     "features",
-    "owned_properties__owner",
 )
 
 
@@ -175,11 +174,10 @@ class FavoriteListView(generics.ListAPIView):
     def get_queryset(self):
         return (
             Favorite.objects.filter(user=self.request.user)
-            .select_related("property")
+            .select_related("property__created_by")
             .prefetch_related(
                 "property__images",
                 "property__features",
-                "property__owned_properties__owner",
             )
         )
 

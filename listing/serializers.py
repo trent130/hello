@@ -4,9 +4,17 @@ from PIL import Image as PillowImage
 from django.db import transaction
 from rest_framework import serializers
 from django.utils import timezone
-from user.serializers import OwnerSerializer
 from .models import Favorite, Inquiry, Property, PropertyFeature, Image, Notification, PropertyOffer
 from fcm_django.models import FCMDevice
+
+
+class PropertyOwnerSerializer(serializers.Serializer):
+    """Public owner information attached to a listing payload."""
+
+    id = serializers.UUIDField(read_only=True)
+    user = serializers.CharField(source="username", read_only=True)
+    first_name = serializers.CharField(read_only=True)
+    last_name = serializers.CharField(read_only=True)
 
 
 class PropertyFeaturesSerializer(serializers.ModelSerializer):
@@ -56,7 +64,7 @@ class ImageSerializer(serializers.ModelSerializer):
 
 class PropertySerializer(serializers.ModelSerializer):
     features = PropertyFeaturesSerializer(many=True, required=False)
-    owners = OwnerSerializer(many=True, read_only=True, source="owned_properties")
+    owners = serializers.SerializerMethodField()
     images = ImageSerializer(many=True, required=False)
     description = serializers.CharField(max_length=10000)
     created_by_name = serializers.SerializerMethodField()
@@ -122,6 +130,11 @@ class PropertySerializer(serializers.ModelSerializer):
         if not obj.created_by:
             return None
         return obj.created_by.get_full_name() or obj.created_by.username
+
+    def get_owners(self, obj):
+        if not obj.created_by:
+            return []
+        return [PropertyOwnerSerializer(obj.created_by).data]
 
     def create(self, validated_data):
         features_data = validated_data.pop("features", [])

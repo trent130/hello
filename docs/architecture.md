@@ -21,7 +21,7 @@ cookies by the backend and sent with `credentials: "include"`.
 | App | Owns | Notes |
 | --- | --- | --- |
 | `main` | Settings, root URLconf, WSGI/ASGI | All configuration enters through environment variables. |
-| `user` | `CustomUser`, cookie JWT authentication, provider applications | Also contains legacy profile models (`Owner`, `Client`, `Agent`, `Tenant`, `Verification`, `Appointment`). |
+| `user` | `CustomUser`, cookie JWT authentication, provider applications | The role model is `CustomUser.user_type` plus `provider_status`. The legacy profile models (`Owner`, `Client`, `Agent`, `Tenant`, `Verification`, `Appointment`) were retired on 2026-12-12. |
 | `listing` | `Property`, `Image`, `PropertyFeature`, `Favorite`, `Inquiry`, `PropertyOffer`, `Notification` | The marketplace domain. |
 | `order` | `Order`, `OrderItem`, `Cart`, `CartItem` | Legacy cart/checkout flow, not connected to payment intents. |
 | `payment` | `PaymentIntent`, `Payment`, `Transaction`, M-Pesa gateway/service | The money domain; the intent flow is the modern path. |
@@ -66,7 +66,7 @@ cookies by the backend and sent with `credentials: "include"`.
 The 2026-12 review (`.agent/reviews/architecture.md`) records the current debt:
 
 - cross-app model coupling (`generate_unique_slug` in `listing` reaches into
-  `order`/`payment`; `user.Tenant` references `payment.Payment`);
+  `order`/`payment`);
 - business logic in views outside `payment/` (no service layer yet);
 - duplicated URL aliases;
 - `frontend` is a Next.js tree, not a Django app (it should not be in

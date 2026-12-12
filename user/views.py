@@ -1,5 +1,5 @@
 from rest_framework import generics, permissions, status
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.decorators import api_view, permission_classes
@@ -14,40 +14,15 @@ from django.middleware.csrf import get_token
 from django.urls import reverse
 from django.utils import timezone
 from .authentication import enforce_csrf
-from .models import (
-    Client,
-    Agent,
-    Owner,
-    CustomUser,
-    ProviderApplication,
-    Tenant,
-    Verification,
-    Appointment,
-)
+from .models import CustomUser, ProviderApplication
 from .serializers import (
-    AgentSerializer,
-    AppointmentSerializer,
-    ChangeUserTypeSerializer,
-    ClientSerializer,
     CustomUserSerializer,
     LoginSerializer,
-    OwnerSerializer,
     ProviderApplicationSerializer,
-    TenantSerializer,
-    VerificationSerializer,
 )
 
 
 # custom user views
-class ChangeUserTypeView(generics.UpdateAPIView):
-    queryset = CustomUser.objects.all()
-    serializer_class = ChangeUserTypeSerializer
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get_object(self):
-        return self.request.user
-
-
 class ProviderApplicationCreateView(generics.ListCreateAPIView):
     serializer_class = ProviderApplicationSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -150,67 +125,9 @@ class UserLoginView(generics.GenericAPIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-# profiles
-class AgentProfileView(generics.RetrieveAPIView):
-    queryset = Agent.objects.all()
-    permission_classes = [permissions.IsAuthenticated]
-    serializer_class = AgentSerializer
-
-    def get_object(self):
-        try:
-            return Agent.objects.select_related("agent").get(agent=self.request.user)
-        except Agent.DoesNotExist as exc:
-            raise NotFound("Agent profile not found") from exc
-
-
-class ClientProfileView(generics.RetrieveAPIView):
-    queryset = Client.objects.all()
-    permission_classes = [permissions.IsAuthenticated]
-    serializer_class = ClientSerializer
-
-    def get_object(self):
-        try:
-            return Client.objects.select_related("customer").get(customer=self.request.user)
-        except Client.DoesNotExist as exc:
-            raise NotFound("Client profile not found") from exc
-
-
-class OwnerProfileView(generics.RetrieveAPIView):
-    permission_classes = [permissions.IsAuthenticated]
-    queryset = Owner.objects.all()
-    serializer_class = OwnerSerializer
-
-    def get_object(self):
-        try:
-            return Owner.objects.select_related("owner", "properties").get(owner=self.request.user)
-        except Owner.DoesNotExist as exc:
-            raise NotFound("Owner profile not found") from exc
-
-
-class TenantProfileView(generics.RetrieveAPIView):
-    queryset = Tenant.objects.all()
-    permission_classes = [permissions.IsAuthenticated]
-    serializer_class = TenantSerializer
-
-    def get_object(self):
-        try:
-            return Tenant.objects.select_related("name", "rent_status").get(name=self.request.user)
-        except Tenant.DoesNotExist as exc:
-            raise NotFound("Tenant profile not found") from exc
-
-
 def get_csrf_token(request):
     csrf_token = get_token(request)
     return JsonResponse({"csrfToken": csrf_token})
-
-
-class AppointmentView(generics.GenericAPIView):
-    queryset = Appointment.objects.all()
-    serializer_class = AppointmentSerializer
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get_objects(self):
-        return self.request.user.username
 
 
 @api_view(["GET"])
@@ -317,38 +234,3 @@ def deprecated_token_endpoint(request):
         },
         status=status.HTTP_410_GONE,
     )
-
-
-class VerificationView(generics.GenericAPIView):
-    serializer_class = VerificationSerializer
-    queryset = Verification.objects.all()
-    permission_classes = [permissions.IsAuthenticated]
-
-    def post(self, request, *args, **kwargs):
-        token = request.data.get("token", None)
-        if not token:
-            return Response(
-                {"detail": "Verification token is required"}, status=status.HTTP_400_BAD_REQUEST
-            )
-        verification = Verification.objects.filter(user=request.user, token=token).first()
-        if verification is None:
-            return Response(
-                {"detail": "Verification token not found"}, status=status.HTTP_404_NOT_FOUND
-            )
-        if verification.is_verified:
-            return Response(
-                {"detail": "User is already verified"}, status=status.HTTP_400_BAD_REQUEST
-            )
-        if verification.is_token_expired():
-            verification.status = "rejected"
-            verification.save(update_fields=["status"])
-            return Response(
-                {"detail": "Verification token expired"}, status=status.HTTP_400_BAD_REQUEST
-            )
-        verification.is_verified = True
-        verification.status = "verified"
-        verification.save(update_fields=["is_verified", "status"])
-        return Response(
-            {"message": "User verification successful", "status": verification.status},
-            status=status.HTTP_200_OK,
-        )
