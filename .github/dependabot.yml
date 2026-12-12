@@ -6,6 +6,10 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     labels: ["dependencies", "backend"]
+    groups:
+      python-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: npm
     directory: "/frontend"
@@ -13,9 +17,20 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     labels: ["dependencies", "frontend"]
+    groups:
+      frontend-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # @types/node must track the Node runtime major (see AGENTS.md).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
     labels: ["dependencies", "ci"]
+    groups:
+      actions:
+        patterns: ["*"]
