@@ -1,8 +1,8 @@
 "use client";
 
-import React from 'react';
-import { useForm } from 'react-hook-form';
-import { Send } from 'lucide-react';
+import React from "react";
+import { useForm } from "react-hook-form";
+import { Send } from "lucide-react";
 
 type FormData = {
   name: string;
@@ -10,6 +10,13 @@ type FormData = {
   subject: string;
   message: string;
 };
+
+const fieldClass =
+  "mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/30";
+
+const errorFieldClass = "border-red-500 focus:border-red-500 focus:ring-red-500/30";
+
+const labelClass = "block text-sm font-medium text-slate-700";
 
 export default function ContactForm() {
   const {
@@ -27,87 +34,107 @@ export default function ContactForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      <div>
-        <label htmlFor="name" className="block text-sm font-medium text-gray-700">
-          Name
-        </label>
-        <input
-          type="text"
-          id="name"
-          {...register('name', { required: 'Name is required' })}
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-        />
-        {errors.name && (
-          <p className="mt-1 text-sm text-red-600">{errors.name.message}</p>
-        )}
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label htmlFor="name" className={labelClass}>
+            Name
+          </label>
+          <input
+            type="text"
+            id="name"
+            autoComplete="name"
+            aria-invalid={errors.name ? true : undefined}
+            aria-describedby={errors.name ? "name-error" : undefined}
+            {...register("name", { required: "Name is required" })}
+            className={`${fieldClass} ${errors.name ? errorFieldClass : ""}`}
+          />
+          {errors.name && (
+            <p id="name-error" role="alert" className="mt-1.5 text-sm text-red-600">
+              {errors.name.message}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="email" className={labelClass}>
+            Email
+          </label>
+          <input
+            type="email"
+            id="email"
+            autoComplete="email"
+            aria-invalid={errors.email ? true : undefined}
+            aria-describedby={errors.email ? "email-error" : undefined}
+            {...register("email", {
+              required: "Email is required",
+              pattern: {
+                value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
+                message: "Invalid email address",
+              },
+            })}
+            className={`${fieldClass} ${errors.email ? errorFieldClass : ""}`}
+          />
+          {errors.email && (
+            <p id="email-error" role="alert" className="mt-1.5 text-sm text-red-600">
+              {errors.email.message}
+            </p>
+          )}
+        </div>
       </div>
 
       <div>
-        <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-          Email
-        </label>
-        <input
-          type="email"
-          id="email"
-          {...register('email', {
-            required: 'Email is required',
-            pattern: {
-              value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
-              message: 'Invalid email address',
-            },
-          })}
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-        />
-        {errors.email && (
-          <p className="mt-1 text-sm text-red-600">{errors.email.message}</p>
-        )}
-      </div>
-
-      <div>
-        <label htmlFor="subject" className="block text-sm font-medium text-gray-700">
+        <label htmlFor="subject" className={labelClass}>
           Subject
         </label>
         <input
           type="text"
           id="subject"
-          {...register('subject', { required: 'Subject is required' })}
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+          aria-invalid={errors.subject ? true : undefined}
+          aria-describedby={errors.subject ? "subject-error" : undefined}
+          {...register("subject", { required: "Subject is required" })}
+          className={`${fieldClass} ${errors.subject ? errorFieldClass : ""}`}
         />
         {errors.subject && (
-          <p className="mt-1 text-sm text-red-600">{errors.subject.message}</p>
+          <p id="subject-error" role="alert" className="mt-1.5 text-sm text-red-600">
+            {errors.subject.message}
+          </p>
         )}
       </div>
 
       <div>
-        <label htmlFor="message" className="block text-sm font-medium text-gray-700">
+        <label htmlFor="message" className={labelClass}>
           Message
         </label>
         <textarea
           id="message"
-          rows={4}
-          {...register('message', {
-            required: 'Message is required',
+          rows={5}
+          aria-invalid={errors.message ? true : undefined}
+          aria-describedby={errors.message ? "message-error" : undefined}
+          {...register("message", {
+            required: "Message is required",
             minLength: {
               value: 10,
-              message: 'Message must be at least 10 characters',
+              message: "Message must be at least 10 characters",
             },
           })}
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+          className={`${fieldClass} resize-y ${errors.message ? errorFieldClass : ""}`}
         />
         {errors.message && (
-          <p className="mt-1 text-sm text-red-600">{errors.message.message}</p>
+          <p id="message-error" role="alert" className="mt-1.5 text-sm text-red-600">
+            {errors.message.message}
+          </p>
         )}
       </div>
 
       <button
         type="submit"
-        className="inline-flex w-full items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 active:scale-[0.98] motion-reduce:active:scale-100"
+        className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-transparent bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 active:scale-[0.99] motion-reduce:active:scale-100"
       >
-        <Send aria-hidden="true" className="-ml-1 mr-2 h-4 w-4" />
+        <Send aria-hidden="true" className="h-4 w-4" />
         Send Message
       </button>
-      <p className="text-center text-xs text-gray-500">
+      <p className="text-center text-xs text-slate-500">
         This opens your email client with the message ready to send.
       </p>
     </form>
