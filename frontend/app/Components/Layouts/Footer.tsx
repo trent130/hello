@@ -1,9 +1,6 @@
 import { Mail, Phone } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { Button } from "../ui/Button";
-import Footerimg from "../../Public/Image/footerimg.png";
-import "./footer.css";
 
 const linkGroups = [
   {
@@ -37,39 +34,35 @@ const linkGroups = [
 
 export default function Footer() {
   return (
-    <footer className="relative flex flex-col border-t border-border bg-surface">
-      <div className="topper mx-4 mt-8 flex flex-col items-center rounded-card md:flex-row">
-        <Image
-          src={Footerimg}
-          alt="Tinted house with a blue roof"
-          width={400}
-          height={400}
-          className="mb-4 md:mb-0 md:mr-8"
-        />
-        <div className="text-center text-brand-foreground md:text-left">
-          <h2 className="mb-2 text-2xl font-bold">Stay in the loop</h2>
-          <p className="mb-4">
-            Get product updates and new listings. Email us to subscribe to the newsletter.
-          </p>
-          <Button variant="primary" size="lg" asChild>
-            <a href="mailto:support@nyumba.co.ke?subject=Newsletter%20subscription">Email us</a>
-          </Button>
-          <p className="mt-2 text-sm">You can unsubscribe at any time.</p>
-        </div>
-      </div>
-
-      <div className="mx-auto w-full max-w-content px-4 py-8">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-6">
+    <footer className="border-t border-border bg-surface">
+      <div className="mx-auto w-full max-w-content px-4 py-12">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-6">
           <div className="md:col-span-2">
-            <p className="mb-4 max-w-sm text-muted-foreground">
+            <p className="font-display text-lg font-bold text-foreground">Nyumba</p>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
               Nyumba helps people across Kenya find trusted homes and spaces, and helps
               providers manage them.
             </p>
+            <div className="mt-5 rounded-sheet border border-border bg-surface-muted p-4">
+              <p className="font-mono text-2xs uppercase tracking-stamp text-subtle">
+                Newsletter
+              </p>
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                New listings and market notes, by email.
+              </p>
+              <Button variant="outline" size="sm" asChild className="mt-3">
+                <a href="mailto:support@nyumba.co.ke?subject=Newsletter%20subscription">
+                  Subscribe by email
+                </a>
+              </Button>
+            </div>
           </div>
 
           {linkGroups.map((group) => (
             <div key={group.title}>
-              <h3 className="mb-4 font-semibold text-foreground">{group.title}</h3>
+              <h2 className="mb-4 font-mono text-2xs uppercase tracking-stamp text-subtle">
+                {group.title}
+              </h2>
               <ul className="space-y-2">
                 {group.links.map((link) => (
                   <li key={link.label}>
@@ -86,7 +79,9 @@ export default function Footer() {
           ))}
 
           <div>
-            <h3 className="mb-4 font-semibold text-foreground">Contact us</h3>
+            <h2 className="mb-4 font-mono text-2xs uppercase tracking-stamp text-subtle">
+              Contact
+            </h2>
             <ul className="space-y-2 text-sm">
               <li className="flex items-center gap-2">
                 <Phone aria-hidden="true" size={16} className="text-subtle" />
@@ -107,11 +102,11 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-border pt-8 sm:flex-row">
-          <p className="text-sm text-muted-foreground">
-            © {new Date().getFullYear()} Nyumba. All rights reserved.
+        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 sm:flex-row">
+          <p className="font-mono text-2xs uppercase tracking-stamp text-subtle">
+            © {new Date().getFullYear()} Nyumba
           </p>
-          <div className="flex gap-4 text-sm text-muted-foreground">
+          <div className="flex gap-5 text-sm text-muted-foreground">
             <Link href="/about" className="hover:text-foreground">
               About
             </Link>

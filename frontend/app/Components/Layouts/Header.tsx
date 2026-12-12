@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Menu, TrendingUp, User, X } from "lucide-react";
+import { Menu, User, X } from "lucide-react";
 import { Avatar, AvatarFallback } from "../ui/Avatar";
 import { Button } from "../ui/Button";
 import { Skeleton } from "../ui/Spinner";
@@ -46,11 +46,17 @@ export default function Header() {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 top-0 z-50 flex items-center justify-between border-b border-border bg-surface px-4 py-3"
+      className="sticky top-0 z-50 flex items-center justify-between border-b border-border bg-surface px-4 py-3"
     >
-      <Link href="/" aria-label="Nyumba home" className="flex items-center gap-2">
-        <TrendingUp aria-hidden="true" className="h-6 w-6 text-brand" />
-        <span className="text-lg font-bold tracking-tight text-foreground">Nyumba</span>
+      <Link
+        href="/"
+        aria-label="Nyumba home"
+        className="flex items-center gap-2.5 rounded-control"
+      >
+        <SurveyMark />
+        <span className="font-display text-lg font-bold tracking-tight text-foreground">
+          Nyumba
+        </span>
       </Link>
 
       {/* Desktop navigation */}
@@ -59,7 +65,7 @@ export default function Header() {
           <li key={item.label}>
             <Link
               href={item.href}
-              className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex min-h-11 items-center border-b-2 border-transparent text-sm font-medium text-muted-foreground transition-colors hover:border-brand hover:text-foreground"
             >
               {item.label}
             </Link>
@@ -81,16 +87,16 @@ export default function Header() {
               </AvatarFallback>
             </Avatar>
             <Button variant="ghost" size="sm" onClick={() => void logout()}>
-              Log Out
+              Log out
             </Button>
           </>
         ) : (
           <>
             <Button variant="ghost" size="sm" asChild>
-              <Link href="/register">New here?</Link>
+              <Link href="/register">Create account</Link>
             </Button>
             <Button size="sm" asChild>
-              <Link href="/login">Log in</Link>
+              <Link href="/login">Sign in</Link>
             </Button>
           </>
         )}
@@ -136,5 +142,26 @@ export default function Header() {
         </div>
       )}
     </nav>
+  );
+}
+
+/**
+ * The Nyumba mark: a plot boundary with a gable inside it. Drawn, not
+ * imported, so it inherits the current theme.
+ */
+function SurveyMark() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 32 32"
+      className="h-7 w-7 shrink-0 text-brand"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinejoin="round"
+    >
+      <path d="M4 7 L16 2 L28 7 L28 25 L16 30 L4 25 Z" />
+      <path d="M11 20 L11 14 L16 11 L21 14 L21 20 Z" />
+    </svg>
   );
 }
