@@ -26,7 +26,7 @@ typing_extensions==4.12.2
 tzdata==2024.2
 urllib3==2.8.0
 whitenoise==6.7.0
-fcm_django==2.2.1
+fcm_django==3.2.1
 gunicorn==27.0.1
 
 # OpenAPI schema generation (drf-spectacular) and its runtime dependencies.
