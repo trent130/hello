@@ -58,24 +58,6 @@ export interface PaginatedResponse<T> {
   results: T[];
 }
 
-export interface OrderItemRecord {
-  slug: string;
-  property: number;
-  property_name: string;
-  price_each: number;
-  quantity: number;
-  line_total: number;
-}
-
-export interface OrderRecord {
-  slug: string;
-  status: string;
-  created_at: string;
-  updated_at: string;
-  items: OrderItemRecord[];
-  total: number;
-}
-
 export interface PaymentSummary {
   id: number;
   price: string;

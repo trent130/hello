@@ -22,13 +22,6 @@ class PaymentIntent(models.Model):
         on_delete=models.CASCADE,
         related_name="payment_intents",
     )
-    order = models.ForeignKey(
-        "order.Order",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="payment_intents",
-    )
     property_paid_for = models.ForeignKey(
         "listing.Property",
         on_delete=models.PROTECT,
@@ -88,13 +81,6 @@ class Payment(models.Model):
         ("stripe", "stripe"),
     )
 
-    order = models.ForeignKey(
-        "order.Order",
-        on_delete=models.SET_NULL,
-        related_name="payments",
-        null=True,
-        blank=True,
-    )
     user = models.ForeignKey(
         "user.CustomUser", on_delete=models.CASCADE, related_name="user_payments"
     )

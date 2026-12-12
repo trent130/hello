@@ -277,7 +277,7 @@ class PaymentView(generics.ListAPIView):
     def get_queryset(self):
         return (
             Payment.objects.filter(user=self.request.user)
-            .select_related("user", "order", "property_paid_for")
+            .select_related("user", "property_paid_for")
             .prefetch_related("transactions")
             .order_by("-added_at")
         )

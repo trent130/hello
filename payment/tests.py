@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 
 import requests
 from django.core.cache import cache
+from django.core.exceptions import FieldDoesNotExist
 from django.core.management import call_command
 from django.db.models import ProtectedError
 from django.test import TestCase, override_settings
@@ -15,7 +16,6 @@ from rest_framework.settings import api_settings
 from rest_framework.test import APIClient
 
 from listing.models import Property, PropertyOffer
-from order.models import Order
 from user.models import CustomUser
 
 from .models import Payment, PaymentIntent, Transaction
@@ -61,10 +61,8 @@ class PaymentApiTest(TestCase):
             address="Kilimani",
             price=100000,
         )
-        order = Order.objects.create(user=self.user)
         self.payment = Payment.objects.create(
             user=self.user,
-            order=order,
             property_paid_for=self.property,
             price=100000,
             payment_mode="mpesa",
@@ -778,3 +776,28 @@ class ReconcilePaymentIntentsCommandTest(TestCase):
 
         intent.refresh_from_db()
         self.assertEqual(intent.status, "processing")
+
+
+class CommerceRetirementTest(TestCase):
+    """The cart/order stack is retired: only intents and the ledger remain."""
+
+    def test_legacy_order_and_cart_routes_return_gone_with_sunset_header(self):
+        client = APIClient()
+        for path in ("/order/order", "/order/cart/", "/order/checkout", "/order/"):
+            with self.subTest(path=path):
+                response = client.get(path)
+                self.assertEqual(response.status_code, status.HTTP_410_GONE)
+                self.assertEqual(response["Sunset"], "Sat, 12 Jun 2027 00:00:00 GMT")
+                self.assertIn("retired", response.json()["detail"])
+
+    def test_order_routes_reject_writes_with_gone(self):
+        response = APIClient().post("/order/order", {}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_410_GONE)
+        self.assertEqual(response["Sunset"], "Sat, 12 Jun 2027 00:00:00 GMT")
+
+    def test_payment_models_no_longer_reference_order(self):
+        for model in (Payment, PaymentIntent):
+            with self.subTest(model=model.__name__):
+                with self.assertRaises(FieldDoesNotExist):
+                    model._meta.get_field("order")

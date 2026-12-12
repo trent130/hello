@@ -1,15 +1,17 @@
 # Payments
 
-Money lives in the `payment` app. The modern path is an offer -> payment intent
--> M-Pesa callback -> immutable ledger. The legacy cart/order flow and the
-`Payment`/`Transaction` tables predate it; do not mix the two.
+Money lives in the `payment` app. **`PaymentIntent` is the single source of
+truth for money**: the path is an accepted offer -> payment intent -> validated
+M-Pesa callback -> immutable ledger. `Payment` and `Transaction` are an
+append-only ledger written only from validated callbacks; the cart/order
+commerce stack is retired (its URLs are a 410 tombstone).
 
 ## Models
 
 | Model | Role |
 | --- | --- |
 | `PaymentIntent` | One payment attempt for an accepted `PropertyOffer` (amount, currency, phone, idempotency key, callback token, provider request IDs, status, sanitized callback payload). |
-| `Payment` | Ledger header, created only from a validated callback (or legacy flows). Optionally one-to-one with an intent. |
+| `Payment` | Ledger header, written only from a validated callback. Optionally one-to-one with an intent. |
 | `Transaction` | Ledger line under a `Payment` (paid/refunded/failed/unsettled). |
 
 `Payment` and `Transaction` are an **immutable ledger**: once written they are

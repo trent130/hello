@@ -85,8 +85,10 @@ See [payments.md](payments.md).
 | POST | `/payment/callback/mpesa/<token>/` | provider callback | Idempotent M-Pesa callback. |
 | GET | `/payment/`, `/payment/transactions/` | authenticated | The user's ledger rows. |
 
-### Orders (`/order/...`)
+### Orders (`/order/...`) - retired
 
-Legacy cart/checkout endpoints (`/order/cart/`, `/order/checkout`,
-`/order/order`, ...). They require authentication and are not part of the
-payment-intent flow.
+The cart, checkout and order API is retired. Every path under `/order/`
+(including `/order/order`, `/order/cart/` and `/order/checkout`) now returns
+HTTP 410 with a `Sunset` header and a JSON `detail`. The include stays mounted
+for one release so old clients get an explicit signal instead of a 404. Use the
+payment intent API above instead.

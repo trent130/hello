@@ -82,6 +82,9 @@ INSTALLED_APPS = [
     # "django_guardians",
     "corsheaders",
     "user",
+    # Retired commerce app: kept in INSTALLED_APPS only so its final
+    # DeleteModel migrations run. The cart/order URLs are a 410 tombstone.
+    # Remove this entry (and the order package) in a later release.
     "order",
     "payment",
     "core",

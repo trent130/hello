@@ -1,20 +1,32 @@
-from django.urls import path
-from . import views
+"""Tombstone for the retired cart/order commerce endpoints.
+
+``PaymentIntent`` is the single source of truth for money; ``Payment`` and
+``Transaction`` are an append-only ledger written from validated callbacks.
+The cart/order stack is retired, but this include stays mounted for one release
+so old clients get an explicit HTTP 410 instead of a 404.
+"""
+
+from django.http import JsonResponse
+from django.urls import re_path
+from django.views.decorators.csrf import csrf_exempt
+
+# RFC 8594 Sunset header: the legacy endpoints disappear after this date.
+SUNSET = "Sat, 12 Jun 2027 00:00:00 GMT"
+
+RETIRED_DETAIL = (
+    "The cart and order endpoints are retired. Use the payment intent API at "
+    "/payment/intents/ and read receipts from /payment/transactions/."
+)
+
+
+@csrf_exempt
+def retired(request, *args, **kwargs):
+    response = JsonResponse({"detail": RETIRED_DETAIL}, status=410)
+    response["Sunset"] = SUNSET
+    return response
+
 
 urlpatterns = [
-    path("order", views.OrderView.as_view(), name="order"),
-    # Static prefixes must come before the generic <slug:slug> detail route.
-    path("order/cancel/<slug:slug>/", views.CancelOrderView.as_view(), name="cancel-order"),
-    path("order/<slug:slug>/", views.OrderDetailView.as_view(), name="order-detail"),
-    path("checkout", views.CheckoutView.as_view(), name="checkout"),
-    path("order/<slug:slug>/items/", views.OrderItemListView.as_view(), name="order-items-view"),
-    path(
-        "order/<slug:slug>/items/<int:id>/",
-        views.OrderItemDetailView.as_view(),
-        name="order-item-details",
-    ),
-    path("cart/", views.CartDetailView.as_view(), name="cart"),
-    path("cart/add/", views.CartAddItemView.as_view(), name="cart-add"),
-    path("cart/update/<slug:slug>/", views.CartUpdateItemView.as_view(), name="cart-update"),
-    path("cart/<slug:slug>/delete/", views.CartDeleteItemView.as_view(), name="cart-delete"),
+    # Catch-all: every former order/cart/checkout route answers 410.
+    re_path(r"^.*$", retired, name="order-retired"),
 ]

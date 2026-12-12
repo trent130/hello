@@ -229,7 +229,6 @@ def record_successful_payment(intent, metadata=None):
     payment, _ = Payment.objects.get_or_create(
         payment_intent=intent,
         defaults={
-            "order": intent.order,
             "user": intent.user,
             "price": intent.amount,
             "payment_mode": intent.payment_mode,
