@@ -22,8 +22,11 @@ source of truth for request/response shapes.
 - **CSRF:** cookie-authenticated `POST`/`PUT`/`PATCH`/`DELETE` requests must
   send the CSRF token. The frontend fetches one from `/user/get_csrf_token/`.
 - **Pagination:** DRF `PageNumberPagination`, page size 12.
-- **Errors:** DRF's standard shape - `{"detail": "..."}` for permission/HTTP
-  errors and field-keyed objects for serializer validation errors.
+- **Errors:** one envelope enforced by `core.exceptions.api_exception_handler`:
+  `{"detail": "..."}` for permission/HTTP errors (list/string payloads are
+  wrapped there too) and field-keyed objects for serializer validation errors
+  (`{"email": ["..."]}`); non-field validation errors keep
+  `non_field_errors`.
 - **Throttling:** anonymous 60/min, user 600/hour, plus scoped limits for
   login (5/min), register (10/hour), refresh (30/min), payment (5/min),
   payment callback (60/min), marketplace writes (30/min) and provider

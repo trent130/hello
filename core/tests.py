@@ -117,6 +117,40 @@ class LegacyEndpointDeprecationTest(TestCase):
         self.assertEqual(response.headers["Deprecation"], "true")
 
 
+class ApiExceptionHandlerTest(TestCase):
+    def test_permission_errors_keep_the_detail_envelope(self):
+        from rest_framework.exceptions import PermissionDenied
+
+        from core.exceptions import api_exception_handler
+
+        response = api_exception_handler(PermissionDenied("You do not own this."), {})
+
+        self.assertEqual(str(response.data["detail"]), "You do not own this.")
+
+    def test_field_errors_stay_field_keyed(self):
+        from rest_framework.exceptions import ValidationError
+
+        from core.exceptions import api_exception_handler
+
+        response = api_exception_handler(ValidationError({"email": ["Enter a valid email."]}), {})
+
+        self.assertEqual(response.data, {"email": ["Enter a valid email."]})
+
+    def test_list_payloads_are_wrapped(self):
+        from rest_framework.exceptions import ValidationError
+
+        from core.exceptions import api_exception_handler
+
+        response = api_exception_handler(ValidationError(["Something is wrong."]), {})
+
+        self.assertEqual(response.data, {"detail": ["Something is wrong."]})
+
+    def test_unhandled_exceptions_fall_through(self):
+        from core.exceptions import api_exception_handler
+
+        self.assertIsNone(api_exception_handler(ValueError("boom"), {}))
+
+
 class CookiePrefixTest(TestCase):
     def test_host_prefix_is_only_applied_to_secure_cookies(self):
         from main.settings import _host_prefixed
