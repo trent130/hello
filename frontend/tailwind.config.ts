@@ -48,19 +48,35 @@ const config: Config = {
         ring: "var(--ring)",
       },
       borderRadius: {
-        control: "0.5rem",
-        card: "1rem",
+        // A survey sheet is trimmed, not pill-shaped. Radii stay small and
+        // deliberate so the drawn rules read as drafting, not as cards.
+        control: "0.25rem",
+        card: "0.375rem",
+        sheet: "0.5rem",
       },
       boxShadow: {
-        card: "0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06)",
-        pop: "0 10px 30px -10px rgb(15 23 42 / 0.25)",
+        // Paper lifts off the desk by a hair, nothing more.
+        card: "0 1px 1px 0 rgb(20 25 23 / 0.04)",
+        pop: "0 12px 28px -14px rgb(20 25 23 / 0.3)",
       },
       maxWidth: {
-        content: "80rem",
+        content: "78rem",
+        measure: "68ch",
       },
       fontFamily: {
-        sans: ["var(--font-geist-sans)", "system-ui", "sans-serif"],
-        mono: ["var(--font-geist-mono)", "monospace"],
+        // Zilla Slab sets the voice: stone lintels, surveyed headings.
+        display: ["var(--font-zilla)", "Georgia", "serif"],
+        // IBM Plex Sans carries the body: humanist, technical, form-legible.
+        sans: ["var(--font-plex-sans)", "system-ui", "sans-serif"],
+        // IBM Plex Mono stamps numbers that have to line up.
+        mono: ["var(--font-plex-mono)", "ui-monospace", "monospace"],
+      },
+      fontSize: {
+        // A compact type scale; line lengths stay under 80 characters.
+        "2xs": ["0.6875rem", { lineHeight: "1rem" }],
+      },
+      letterSpacing: {
+        stamp: "0.14em",
       },
     },
   },

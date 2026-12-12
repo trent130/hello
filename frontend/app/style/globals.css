@@ -4,79 +4,98 @@
 
 /*
  * Nyumba design tokens.
- * Every color used by the UI comes from here (via the Tailwind theme in
- * tailwind.config.ts). The light palette is the default; a deliberate dark
+ *
+ * The interface is drawn like a survey sheet: paper, hairline rules, ink, and
+ * one registry-red accent. The light palette is the default; a deliberate dark
  * palette follows the OS preference. Both set `color-scheme` so native
  * controls always match the surrounding surface.
+ *
+ * Rule of thumb: surfaces are paper, text is ink, and red is a stamp.
  */
 :root {
   color-scheme: light;
 
-  /* Surfaces */
-  --background: #ffffff;
+  /* Surfaces - the sheet lying on the desk */
+  --background: #eaece9;
   --surface: #ffffff;
-  --surface-muted: #f8fafc;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --surface-muted: #e0e5e1;
+  --border: #c4ccc7;
+  --border-strong: #9aa6a0;
 
-  /* Text */
-  --foreground: #0f172a;
-  --muted-foreground: #64748b;
-  --subtle-foreground: #94a3b8;
+  /* Ink */
+  --foreground: #141917;
+  --muted-foreground: #55615b;
+  --subtle-foreground: #86928c;
 
-  /* Brand */
-  --brand: #047857;
-  --brand-strong: #065f46;
-  --brand-soft: #ecfdf5;
-  --brand-foreground: #ffffff;
+  /* Brand - the registry stamp */
+  --brand: #b03a1c;
+  --brand-strong: #8b2c13;
+  --brand-soft: #f8e9e2;
+  --brand-foreground: #fff8f4;
 
   /* Feedback */
-  --destructive: #dc2626;
+  --destructive: #c42b36;
   --destructive-foreground: #ffffff;
-  --destructive-soft: #fef2f2;
-  --success: #15803d;
-  --success-soft: #f0fdf4;
-  --warning: #b45309;
-  --warning-soft: #fffbeb;
+  --destructive-soft: #fbeaec;
+  --success: #1f7a4c;
+  --success-soft: #e4f2ea;
+  --warning: #9a5806;
+  --warning-soft: #faf0dd;
 
   /* Focus */
-  --ring: #059669;
+  --ring: #b03a1c;
+
+  /* Drafting grid */
+  --grid-line: rgb(20 25 23 / 0.055);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
 
-    --background: #0b1120;
-    --surface: #111827;
-    --surface-muted: #1e293b;
-    --border: #334155;
-    --border-strong: #475569;
+    --background: #141817;
+    --surface: #1b201e;
+    --surface-muted: #252b28;
+    --border: #363d3a;
+    --border-strong: #4d5651;
 
-    --foreground: #f1f5f9;
-    --muted-foreground: #94a3b8;
-    --subtle-foreground: #94a3b8;
+    --foreground: #edf1ee;
+    --muted-foreground: #a3ada8;
+    --subtle-foreground: #7c8681;
 
-    --brand: #34d399;
-    --brand-strong: #10b981;
-    --brand-soft: #064e3b;
-    --brand-foreground: #052e16;
+    --brand: #e2704a;
+    --brand-strong: #ef8663;
+    --brand-soft: #3a1d13;
+    --brand-foreground: #1b0c05;
 
-    --destructive: #f87171;
-    --destructive-foreground: #450a0a;
-    --destructive-soft: #450a0a;
-    --success: #4ade80;
-    --success-soft: #052e16;
-    --warning: #fbbf24;
-    --warning-soft: #451a03;
+    --destructive: #f0808a;
+    --destructive-foreground: #2c0b0e;
+    --destructive-soft: #391317;
+    --success: #5cbd8b;
+    --success-soft: #11291d;
+    --warning: #dfa247;
+    --warning-soft: #32230c;
 
-    --ring: #34d399;
+    --ring: #e2704a;
+
+    --grid-line: rgb(237 241 238 / 0.05);
   }
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
+}
+
+/* Every focusable thing shows a focus indicator, even plain links. */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--brand);
+  color: var(--brand-foreground);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -90,19 +109,23 @@ body {
   }
 }
 
+@layer components {
+  /* A sheet: the single structural surface of the interface. */
+  .sheet {
+    @apply rounded-sheet border border-border bg-surface;
+  }
+}
+
 @layer utilities {
   .text-balance {
     text-wrap: balance;
   }
-}
 
-.sidebar {
-  position: relative;
-  z-index: 1;
-  height: 100%;
-}
-
-.sidebar.fixed {
-  position: fixed;
-  top: 6%;
+  /* Graph paper, for drawing areas only. */
+  .sheet-grid {
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
 }
