@@ -320,3 +320,18 @@ class CustomUserAdminTest(TestCase):
         self.assertIn("password1", add_form.base_fields)
         self.assertIn("password2", add_form.base_fields)
         self.assertNotIn("password", add_form.base_fields)
+
+
+class PasswordHasherConfigurationTest(TestCase):
+    def test_argon2_is_the_default_hasher(self):
+        from django.contrib.auth.hashers import identify_hasher, make_password
+
+        self.assertEqual(identify_hasher(make_password("candidate")).algorithm, "argon2")
+
+    def test_legacy_pbkdf2_hashes_still_verify(self):
+        from django.contrib.auth.hashers import check_password, make_password
+
+        legacy = make_password("legacy-pass", hasher="pbkdf2_sha256")
+
+        self.assertTrue(check_password("legacy-pass", legacy))
+        self.assertFalse(check_password("wrong-pass", legacy))

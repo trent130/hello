@@ -1,3 +1,5 @@
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.2.0
 asgiref==3.8.1
 certifi==2026.11.20
 cffi==2.0.0

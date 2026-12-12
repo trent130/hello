@@ -29,6 +29,8 @@ and the project aims to follow [Semantic Versioning](https://semver.org/).
   known vulnerabilities.
 - Legacy API aliases now answer with `Deprecation`/`Sunset` headers and are
   logged; the canonical surface is under `/api/v1/`.
+- Passwords now use Argon2; existing PBKDF2/BCrypt/Scrypt hashes still verify
+  and are upgraded on the next login.
 - README/CONTRIBUTING/SECURITY/Code of Conduct refreshed; the product is
   documented as Nyumba (repository `hello`).
 - `.env.example` now documents every setting read by the backend, including
