@@ -8,7 +8,7 @@ cryptography==50.0.0
 Django==5.2.20
 django-cors-headers==4.4.0
 django-filter==24.3
-django-phonenumber-field==8.0.0
+django-phonenumber-field==9.0.0
 django-storages[s3]==1.14.6
 djangorestframework==3.18.3
 djangorestframework-simplejwt==5.5.1
