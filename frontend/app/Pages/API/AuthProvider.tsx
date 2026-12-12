@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { ApiError, apiClient } from "../../libs/api";
 
 interface AuthUser {

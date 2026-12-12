@@ -1,0 +1,2 @@
+# Keep the public/ directory in git: the Docker runner stage copies it, and
+# an empty directory would otherwise disappear from the build context.

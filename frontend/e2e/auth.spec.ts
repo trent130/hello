@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { SEEKER, computedStyle, login } from "./fixtures";
+import { SEEKER, computedStyle } from "./fixtures";
 
 test("seeded seeker can sign in and is shown as authenticated", async ({ page }) => {
   await page.goto("/login");

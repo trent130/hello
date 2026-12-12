@@ -45,6 +45,9 @@ const contentSecurityPolicy = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Playwright (and developers) reach the dev server via 127.0.0.1, which Next 16
+  // otherwise blocks as a cross-origin dev resource. Dev-only setting.
+  allowedDevOrigins: ['127.0.0.1'],
   // The Django proxy must keep endpoint trailing slashes (`/user/get_csrf_token/`);
   // Next would otherwise 308 them away before the rewrite runs.
   skipTrailingSlashRedirect: true,

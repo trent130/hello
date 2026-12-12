@@ -20,6 +20,9 @@ export default function ErrorPage({ reset }: { error: Error & { digest?: string 
             Try again
           </Button>
           <Button asChild variant="outline">
+            {/* An error boundary should reload the document: the router state
+                that threw may be broken, so this stays a plain anchor. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a href="/">Go home</a>
           </Button>
         </div>

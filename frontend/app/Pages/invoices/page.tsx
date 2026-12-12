@@ -4,11 +4,12 @@ import { Suspense } from 'react';
 export default async function Page({
     searchParams,
 }: {
-    searchParams?: {
+    searchParams?: Promise<{
         page?: string;
-    };
+    }>;
 }) {
-    const currentPage = Number(searchParams?.page) || 1;
+    const resolvedSearchParams = await searchParams;
+    const currentPage = Number(resolvedSearchParams?.page) || 1;
 
     return (
         <div className="w-full px-4 pb-16 pt-10">
