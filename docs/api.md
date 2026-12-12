@@ -1,9 +1,18 @@
 # API
 
 The Django REST Framework API is served by the backend at
-`http://127.0.0.1:8000` in development. There is no generated OpenAPI schema
-yet (tracked as A-11 in `.agent/reviews/architecture.md`); this page describes
-the registered surface.
+`http://127.0.0.1:8000` in development. The OpenAPI 3 contract is generated
+from the DRF views with drf-spectacular:
+
+- **Interactive docs (Swagger UI):** `/api/docs/`
+- **Raw schema (YAML):** `/api/schema/`
+- **Checked-in schema:** [openapi.yaml](openapi.yaml) - regenerate with
+  `make schema`; `make schema-check` (and CI) fails when it is stale.
+- **Generated TypeScript types:** `frontend/app/type/generated/api.ts` -
+  regenerate with `cd frontend && npm run types:api`.
+
+This page describes the registered surface; the schema is the machine-readable
+source of truth for request/response shapes.
 
 ## Conventions
 

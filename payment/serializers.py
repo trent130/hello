@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from listing.models import PropertyOffer
 from .models import PaymentIntent, Transaction, Payment
@@ -87,6 +88,7 @@ class TransactionSerializer(serializers.ModelSerializer):
         # arbitrary (other user's) Payment through this serializer (S-17).
         read_only_fields = ["id", "date_paid", "payment", "payment_details"]
 
+    @extend_schema_field(PaymentSummarySerializer)
     def get_payment_details(self, obj):
         return PaymentSummarySerializer(obj.payment).data
 

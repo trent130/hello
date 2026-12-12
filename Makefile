@@ -15,8 +15,8 @@ export SECRET_KEY ?= dev-only-secret-key-not-for-production
 export DEBUG ?= True
 endif
 
-.PHONY: check migrate-check test test-app coverage lint fmt frontend-lint \
-	frontend-types frontend-build frontend-check verify
+.PHONY: check migrate-check test test-app coverage lint fmt schema schema-check \
+	frontend-lint frontend-types frontend-build frontend-check e2e verify
 
 check:  ## Django system checks
 	$(PYTHON) manage.py check
@@ -42,6 +42,13 @@ fmt:  ## Auto-fix and format Python (pass FILES=<path> to limit)
 	$(RUFF) check --fix $(FILES)
 	$(RUFF) format $(FILES)
 
+schema:  ## Regenerate the OpenAPI schema (docs/openapi.yaml)
+	$(PYTHON) manage.py spectacular --file docs/openapi.yaml --validate
+
+schema-check:  ## Fail when docs/openapi.yaml is stale
+	$(PYTHON) manage.py spectacular --file docs/openapi.yaml --validate
+	git diff --exit-code -- docs/openapi.yaml
+
 frontend-lint:
 	cd frontend && NEXT_PUBLIC_API_BASE_URL=$${NEXT_PUBLIC_API_BASE_URL:-http://127.0.0.1:8000} npm run lint
 
@@ -53,4 +60,11 @@ frontend-build:
 
 frontend-check: frontend-lint frontend-types frontend-build  ## Frontend lint + types + build
 
-verify: check migrate-check lint test frontend-check  ## Everything CI runs
+# Playwright starts the Django API (throwaway DB under /tmp) and the Next dev
+# server itself. Install the browser once with:
+#   cd frontend && npx playwright install chromium
+# Override E2E_API_PORT/E2E_WEB_PORT when 8000/3100 are already in use.
+e2e:
+	cd frontend && E2E_API_PORT=$${E2E_API_PORT:-8000} E2E_WEB_PORT=$${E2E_WEB_PORT:-3100} npx playwright test
+
+verify: check migrate-check lint schema-check test frontend-check  ## Everything CI runs

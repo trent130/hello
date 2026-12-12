@@ -10,6 +10,7 @@ from .serializers import (
     FCMDeviceSerializer,
     PropertySerializer,
 )
+from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import status, generics, permissions, serializers
 from rest_framework.filters import OrderingFilter, SearchFilter
 from .models import Favorite, Inquiry, Property, Notification, PropertyOffer
@@ -74,6 +75,9 @@ class ProviderPropertyListCreateView(generics.ListCreateAPIView):
             .prefetch_related(*PROPERTY_PREFETCHES)
             .all()
         )
+        if not self.request.user.is_authenticated:
+            # Schema generation inspects the view with an AnonymousUser.
+            return queryset.none()
         if self.request.user.is_staff:
             return queryset
         return queryset.filter(created_by=self.request.user)
@@ -120,10 +124,21 @@ class PropertyDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 class PropertyModerationView(generics.UpdateAPIView):
     queryset = Property.objects.all()
-    serializer_class = serializers.Serializer
+    serializer_class = PropertySerializer
     permission_classes = [IsStaff]
     lookup_field = "slug"
 
+    @extend_schema(
+        request=inline_serializer(
+            name="PropertyModerationRequest",
+            fields={
+                "moderation_status": serializers.ChoiceField(
+                    choices=Property.MODERATION_STATUS_CHOICES
+                )
+            },
+        ),
+        responses=PropertySerializer,
+    )
     def update(self, request, *args, **kwargs):
         property_instance = self.get_object()
         moderation_status = request.data.get("moderation_status")
@@ -483,6 +498,15 @@ class NotificationAPIView(generics.RetrieveDestroyAPIView):
 class MarkAllAsReadView(generics.GenericAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        request=None,
+        responses={
+            200: inline_serializer(
+                name="MarkAllAsReadResponse",
+                fields={"detail": serializers.CharField()},
+            )
+        },
+    )
     def post(self, request):
         user = self.request.user
         Notification.objects.filter(user=user, is_read=False).update(is_read=True)
@@ -497,6 +521,7 @@ class CreateDeviceAPIView(generics.CreateAPIView):
 
     permission_classes = [permissions.IsAuthenticated]
     throttle_scope = "marketplace_write"
+    serializer_class = FCMDeviceSerializer
 
     def create(self, request):
         user = request.user

@@ -97,3 +97,19 @@ formatting 31 changed files. `git status` holds the complete, uncommitted diff.
 Still open: the deferred product decisions above, S-24/S-26/S-29/S-31, the cart
 half of S-15, the payment-intent half of B-17/S-11, S-25/S-33, and the AI pentest
 (blocked on a staging environment; ROE drafted at `.agent/pentest/ROE.md`).
+
+## Second campaign (operator-directed)
+
+| Item | Status |
+| --- | --- |
+| S-24 admin exposure | Fixed: `ADMIN_ALLOWED_NETWORKS` middleware + edge guidance (`87f9a5f`). |
+| Commerce retirement (A-05, B-11, B-39) | Fixed: intent is the money source of truth, order stack retired with 410 tombstones (`3450b4d`). |
+| Profile retirement (A-14, B-12) | Fixed with a data-loss migration (`f304bc4`). |
+| URL alias deprecation (A-09, B-39) | Fixed: Deprecation/Sunset headers + hit logging (`41f9e5e`). |
+| S-29 cookie prefix | Fixed for access/session/CSRF; refresh cookie exempt (path-scoped, S-10) (`1a1cadf`). |
+| S-26 Argon2 | Fixed: Argon2 default, legacy hashers kept (`1d0b093`). |
+| Coverage ratchet (A-26) | Fixed: baseline 80.89%, floor 80, CI-enforced (`9cd583f`). |
+| OpenAPI + generated TS types (A-11) | In progress (`fix-openapi`). |
+| Playwright smoke flows (A-04) | Pending after the OpenAPI workstream frees `frontend/package.json`. |
+| Service-layer extraction (A-10) | Opportunistic; not started. |
+| AI pentest | Blocked: staging environment + ROE approval needed. |

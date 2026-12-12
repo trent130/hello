@@ -78,6 +78,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "listing",
     "rest_framework",
+    "drf_spectacular",
     "django_filters",
     # added simplejwt for jason web token
     "rest_framework_simplejwt",
@@ -143,6 +144,7 @@ else:
     NUM_PROXIES = None
 
 REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "user.authentication.CookieJWTAuthentication",
         "rest_framework_simplejwt.authentication.JWTAuthentication",
@@ -172,6 +174,21 @@ REST_FRAMEWORK = {
 
 
 JWT_SIGNING_KEY = config("JWT_SIGNING_KEY", default="").strip() or SECRET_KEY
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Nyumba API",
+    "DESCRIPTION": "Real-estate marketplace API: listings, offers, inquiries and payments.",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    # Several models have a `status` field, so drf-spectacular needs explicit
+    # names for the choice sets it cannot name from their component.
+    "ENUM_NAME_OVERRIDES": {
+        "InquiryStatusEnum": "listing.models.Inquiry.STATUS_CHOICES",
+        "PaymentIntentPaymentModeEnum": "payment.models.PaymentIntent.PAYMENT_MODES",
+        "PaymentPaymentModeEnum": "payment.models.Payment.PaymentModes",
+    },
+}
+
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=5),  # Adjust as needed
     "REFRESH_TOKEN_LIFETIME": timedelta(days=1),  # Adjust as needed

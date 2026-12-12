@@ -7,6 +7,7 @@ from django.core.exceptions import RequestDataTooBig
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse, RawPostDataException
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, status
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.decorators import throttle_classes
@@ -295,6 +296,9 @@ class TransactionView(generics.ListAPIView):
         )
 
 
+# Provider callback: authenticated by the opaque URL token and the provider's
+# signed payload, not by a user session, so it is not part of the public schema.
+@extend_schema(exclude=True)
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([permissions.AllowAny])

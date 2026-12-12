@@ -1,4 +1,5 @@
-from rest_framework import generics, permissions, status
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import generics, permissions, serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
@@ -130,6 +131,7 @@ def get_csrf_token(request):
     return JsonResponse({"csrfToken": csrf_token})
 
 
+@extend_schema(exclude=True)
 @api_view(["GET"])
 @permission_classes([permissions.AllowAny])
 def check_authentification(request):
@@ -145,6 +147,15 @@ def check_authentification(request):
     return Response({"authenticated": False})
 
 
+@extend_schema(
+    request=None,
+    responses={
+        200: inline_serializer(
+            name="LogoutResponse",
+            fields={"message": serializers.CharField()},
+        )
+    },
+)
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
 def logout_view(request):
@@ -190,6 +201,19 @@ class CookieTokenRefreshView(generics.GenericAPIView):
     permission_classes = [permissions.AllowAny]
     throttle_scope = "refresh"
 
+    @extend_schema(
+        request=None,
+        responses={
+            200: inline_serializer(
+                name="TokenRefreshResponse",
+                fields={"message": serializers.CharField()},
+            ),
+            401: inline_serializer(
+                name="TokenRefreshError",
+                fields={"detail": serializers.CharField()},
+            ),
+        },
+    )
     def post(self, request, *args, **kwargs):
         enforce_csrf(request)
         raw_refresh = request.COOKIES.get(settings.AUTH_REFRESH_COOKIE)
@@ -208,6 +232,7 @@ class CookieTokenRefreshView(generics.GenericAPIView):
             raise InvalidToken(str(exc)) from exc
 
 
+@extend_schema(responses=CustomUserSerializer)
 @api_view(["GET"])
 @permission_classes([permissions.IsAuthenticated])
 def auth_me(request):
@@ -225,6 +250,7 @@ def auth_me(request):
     )
 
 
+@extend_schema(exclude=True)
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
 def deprecated_token_endpoint(request):

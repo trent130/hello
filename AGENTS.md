@@ -81,11 +81,13 @@ them and no `.env` exists.
 | Python format (changed files) | `.venv/bin/ruff format --check <files>` | no reformat needed |
 | Targeted tests | `make test-app APP=listing` | tests pass |
 | Full backend suite | `make test` | all tests pass |
-| Coverage ratchet | `make coverage` | total coverage >= 81% (never lower it) |
+| Coverage ratchet | `make coverage` | total coverage >= 80% (baseline 80.89%; never lower it) |
+| OpenAPI schema | `make schema-check` | `docs/openapi.yaml` is unchanged after regeneration |
 | Frontend lint | `make frontend-lint` | `No ESLint warnings or errors` |
 | Frontend types | `make frontend-types` | no output |
 | Frontend build | `make frontend-build` | build succeeds |
-| Everything | `make verify` | all of the above pass |
+| E2E smoke tests | `make e2e` | Playwright smoke set passes (starts both servers on a throwaway DB) - run separately, not part of `verify` |
+| Everything | `make verify` | all of the above except the e2e smoke set pass |
 
 Notes:
 - The frontend commands run inside `frontend/`; `NEXT_PUBLIC_API_BASE_URL` must

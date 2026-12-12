@@ -89,7 +89,9 @@ make test-app APP=payment
 make test
 ```
 
-There is no frontend test runner yet (tracked in `.agent/reviews`); frontend
+The frontend has a Vitest unit suite (`cd frontend && npm test`) and a Playwright
+smoke set (`make e2e`, which starts Django and Next on a throwaway database);
+frontend
 verification is lint + type-check + build.
 
 ## Frontend
