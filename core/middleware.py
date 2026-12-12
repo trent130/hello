@@ -1,5 +1,6 @@
 import ipaddress
 import logging
+import re
 
 from django.conf import settings
 from django.http import HttpResponseForbidden
@@ -7,6 +8,22 @@ from django.http import HttpResponseForbidden
 logger = logging.getLogger(__name__)
 
 ADMIN_PATH_PREFIX = "/admin/"
+
+# Legacy aliases kept for compatibility. Canonical endpoints live under
+# /api/v1/ (or the resource-relative path documented in docs/api.md).
+# Remove an alias and its pattern together once traffic logging shows none.
+LEGACY_API_PATHS = (
+    r"^/propertylist/?$",
+    r"^/property/[^/]+/?$",
+    r"^/notifications$",
+    r"^/notification/read/?$",
+    r"^/user/register/?$",
+    r"^/user/login/?$",
+    r"^/user/check_authentication/?$",
+    r"^/payment/payment/?$",
+    r"^/payment/transactions$",
+)
+LEGACY_API_PATTERNS = tuple(re.compile(pattern) for pattern in LEGACY_API_PATHS)
 
 
 def _client_address(request):
@@ -58,3 +75,24 @@ class AdminNetworkRestrictionMiddleware:
                 return HttpResponseForbidden("Admin access is restricted.")
 
         return self.get_response(request)
+
+
+class LegacyEndpointDeprecationMiddleware:
+    """Mark legacy API aliases with Deprecation/Sunset headers and log hits.
+
+    This is the observation phase of the deprecation: aliases keep working
+    while their usage is logged, so they can be deleted once traffic is zero.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if any(pattern.match(request.path_info) for pattern in LEGACY_API_PATTERNS):
+            user = getattr(request, "user", None)
+            user_id = user.pk if user is not None and user.is_authenticated else "anonymous"
+            logger.warning("Deprecated API alias used: %s user=%s", request.path_info, user_id)
+            response["Deprecation"] = "true"
+            response["Sunset"] = settings.LEGACY_API_SUNSET
+        return response

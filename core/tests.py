@@ -94,6 +94,29 @@ class AdminNetworkRestrictionTest(TestCase):
         self.assertEqual(self.request_admin(remote_addr="not-an-ip").status_code, 403)
 
 
+class LegacyEndpointDeprecationTest(TestCase):
+    def test_legacy_alias_is_marked_and_logged(self):
+        with self.assertLogs("core.middleware", level="WARNING") as logs:
+            response = self.client.get("/propertylist/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Deprecation"], "true")
+        self.assertIn("Sunset", response.headers)
+        self.assertIn("Deprecated API alias used: /propertylist/", logs.output[0])
+
+    def test_canonical_endpoint_is_not_marked(self):
+        response = self.client.get("/api/v1/listings/")
+
+        self.assertNotIn("Deprecation", response.headers)
+        self.assertNotIn("Sunset", response.headers)
+
+    def test_legacy_alias_is_marked_even_when_unauthenticated(self):
+        response = self.client.get("/payment/payment")
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.headers["Deprecation"], "true")
+
+
 class ProjectLayoutTest(TestCase):
     def test_frontend_directory_is_not_an_installed_app(self):
         self.assertFalse(apps.is_installed("frontend"))

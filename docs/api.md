@@ -21,6 +21,25 @@ the registered surface.
   applications (3/day).
 - **Trailing slashes** are generally expected (`APPEND_SLASH=True`).
 
+### Deprecated aliases
+
+These paths still work but are deprecated: responses carry
+`Deprecation: true` and an RFC 8594 `Sunset` header (default
+`Sat, 12 Jun 2027 00:00:00 GMT`, configurable with `LEGACY_API_SUNSET`), and
+every hit is logged so an alias can be deleted once its traffic is zero.
+
+| Deprecated | Canonical |
+| --- | --- |
+| `/propertylist/` | `/api/v1/listings/` |
+| `/property/<slug>/` | `/api/v1/listings/<slug>/` |
+| `/notifications` | `/api/v1/notifications/` |
+| `/notification/read` | `/api/v1/notifications/read/` |
+| `/user/register/` | `/user/api/v1/auth/register/` |
+| `/user/login/` | `/user/api/v1/auth/login/` |
+| `/user/check_authentication/` | `/user/api/v1/auth/me/` |
+| `/payment/payment` | `/payment/` |
+| `/payment/transactions` | `/payment/transactions/` |
+
 ## Endpoints
 
 All paths below are relative to the backend root.

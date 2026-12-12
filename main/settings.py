@@ -58,6 +58,9 @@ ADMIN_ALLOWED_NETWORKS = [
     for network in config("ADMIN_ALLOWED_NETWORKS", default="").split(",")
     if network.strip()
 ]
+
+# RFC 8594 Sunset date advertised on deprecated API aliases.
+LEGACY_API_SUNSET = config("LEGACY_API_SUNSET", default="Sat, 12 Jun 2027 00:00:00 GMT")
 if not DEBUG and "*" in ALLOWED_HOSTS:
     raise ImproperlyConfigured("ALLOWED_HOSTS must not contain '*' when DEBUG is False.")
 
@@ -95,6 +98,7 @@ MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "core.middleware.AdminNetworkRestrictionMiddleware",
+    "core.middleware.LegacyEndpointDeprecationMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
