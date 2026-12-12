@@ -22,7 +22,7 @@ python-decouple==3.8
 python-dotenv==1.2.2
 requests==2.33.0
 sqlparse==0.6.1
-typing_extensions==4.12.2
+typing_extensions==4.16.0
 tzdata==2024.2
 urllib3==2.8.0
 whitenoise==6.7.0
