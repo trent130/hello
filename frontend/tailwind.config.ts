@@ -33,5 +33,12 @@ const config: Config = {
     },
   },
   plugins: [require("daisyui")],
+  daisyui: {
+    // The UI is designed light (white surfaces, slate text). Without this,
+    // daisyUI follows the OS preference and flips native controls to a dark
+    // color-scheme, which made input text unreadable (black on black).
+    themes: ["light"],
+    darkTheme: false,
+  },
 };
 export default config;
