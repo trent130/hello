@@ -13,7 +13,7 @@ export default async function Page({
     return (
         <div className="w-full px-4 pb-16 pt-24">
             <div className="flex w-full items-center justify-between">
-                <h1 className="text-2xl font-bold text-slate-950">Invoices</h1>
+                <h1 className="text-2xl font-bold text-foreground">Invoices</h1>
             </div>
             <Suspense key={currentPage}>
                 <Table currentPage={currentPage} />

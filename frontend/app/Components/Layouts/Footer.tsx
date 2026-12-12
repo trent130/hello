@@ -21,7 +21,7 @@ const linkGroups = [
       { href: "/saved", label: "Saved properties" },
       { href: "/offers", label: "Offers and requests" },
       { href: "/account", label: "Account" },
-      { href: "/Pages/profile", label: "Tenant profile" },
+      { href: "/Pages/profile", label: "Your profile" },
     ],
   },
   {
@@ -37,8 +37,8 @@ const linkGroups = [
 
 export default function Footer() {
   return (
-    <footer className="relative flex flex-col">
-      <div className="topper mb-8 flex flex-col items-center rounded-lg md:flex-row">
+    <footer className="relative flex flex-col border-t border-border bg-surface">
+      <div className="topper mx-4 mt-8 flex flex-col items-center rounded-card md:flex-row">
         <Image
           src={Footerimg}
           alt="Tinted house with a blue roof"
@@ -46,11 +46,10 @@ export default function Footer() {
           height={400}
           className="mb-4 md:mb-0 md:mr-8"
         />
-        <div className="text-center text-white md:text-left">
+        <div className="text-center text-brand-foreground md:text-left">
           <h2 className="mb-2 text-2xl font-bold">Stay in the loop</h2>
           <p className="mb-4">
-            Get product updates and new listings. Email us to subscribe to the
-            newsletter.
+            Get product updates and new listings. Email us to subscribe to the newsletter.
           </p>
           <Button variant="primary" size="lg" asChild>
             <a href="mailto:support@nyumba.co.ke?subject=Newsletter%20subscription">Email us</a>
@@ -59,22 +58,25 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className="lower container mx-auto bg-white px-4 py-8">
+      <div className="mx-auto w-full max-w-content px-4 py-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-6">
           <div className="md:col-span-2">
-            <p className="mb-4 max-w-sm text-black">
-              Nyumba helps people across Kenya find trusted homes and spaces,
-              and helps providers manage them.
+            <p className="mb-4 max-w-sm text-muted-foreground">
+              Nyumba helps people across Kenya find trusted homes and spaces, and helps
+              providers manage them.
             </p>
           </div>
 
           {linkGroups.map((group) => (
             <div key={group.title}>
-              <h3 className="mb-4 font-bold text-black">{group.title}</h3>
+              <h3 className="mb-4 font-semibold text-foreground">{group.title}</h3>
               <ul className="space-y-2">
                 {group.links.map((link) => (
                   <li key={link.label}>
-                    <Link href={link.href} className="text-gray-600 hover:text-gray-800">
+                    <Link
+                      href={link.href}
+                      className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    >
                       {link.label}
                     </Link>
                   </li>
@@ -84,17 +86,20 @@ export default function Footer() {
           ))}
 
           <div>
-            <h3 className="mb-4 font-bold text-black">Contact Us</h3>
-            <ul className="space-y-2">
-              <li className="flex items-center">
-                <Phone aria-hidden="true" size={18} className="mr-2 text-gray-600" />
-                <a href="tel:+254700000000" className="text-gray-600 hover:text-gray-800">
+            <h3 className="mb-4 font-semibold text-foreground">Contact us</h3>
+            <ul className="space-y-2 text-sm">
+              <li className="flex items-center gap-2">
+                <Phone aria-hidden="true" size={16} className="text-subtle" />
+                <a href="tel:+254700000000" className="text-muted-foreground hover:text-foreground">
                   +254 700 000 000
                 </a>
               </li>
-              <li className="flex items-center">
-                <Mail aria-hidden="true" size={18} className="mr-2 text-gray-600" />
-                <a href="mailto:support@nyumba.co.ke" className="text-gray-600 hover:text-gray-800">
+              <li className="flex items-center gap-2">
+                <Mail aria-hidden="true" size={16} className="text-subtle" />
+                <a
+                  href="mailto:support@nyumba.co.ke"
+                  className="text-muted-foreground hover:text-foreground"
+                >
                   support@nyumba.co.ke
                 </a>
               </li>
@@ -102,14 +107,20 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-center justify-between border-t pt-8 sm:flex-row">
-          <p className="mb-4 text-sm text-gray-600 sm:mb-0">
+        <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-border pt-8 sm:flex-row">
+          <p className="text-sm text-muted-foreground">
             © {new Date().getFullYear()} Nyumba. All rights reserved.
           </p>
-          <div className="flex space-x-4 text-sm text-gray-600">
-            <Link href="/about" className="hover:text-gray-800">About</Link>
-            <Link href="/Pages/contact/" className="hover:text-gray-800">Contact</Link>
-            <Link href="/properties" className="hover:text-gray-800">Properties</Link>
+          <div className="flex gap-4 text-sm text-muted-foreground">
+            <Link href="/about" className="hover:text-foreground">
+              About
+            </Link>
+            <Link href="/Pages/contact/" className="hover:text-foreground">
+              Contact
+            </Link>
+            <Link href="/properties" className="hover:text-foreground">
+              Properties
+            </Link>
           </div>
         </div>
       </div>

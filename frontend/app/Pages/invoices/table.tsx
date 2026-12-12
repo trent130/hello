@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiClient } from '@/app/libs/api';
+import { Alert, Badge, Card, EmptyState, Spinner } from '@/app/Components/ui';
 
 interface PaymentSummary {
   id: number;
@@ -24,6 +25,26 @@ interface TransactionRecord {
 
 interface InvoicesTableProps {
   currentPage: number;
+}
+
+type BadgeVariant = 'neutral' | 'brand' | 'success' | 'warning' | 'destructive';
+
+const STATUS_VARIANTS: Record<string, BadgeVariant> = {
+  paid: 'success',
+  succeeded: 'success',
+  settled: 'success',
+  refunded: 'warning',
+  unsettled: 'warning',
+  pending: 'warning',
+  processing: 'warning',
+  failed: 'destructive',
+  cancelled: 'destructive',
+  canceled: 'destructive',
+  chargeback: 'destructive',
+};
+
+function statusVariant(value: string): BadgeVariant {
+  return STATUS_VARIANTS[value.trim().toLowerCase()] ?? 'neutral';
 }
 
 export default function InvoicesTable({ currentPage }: InvoicesTableProps) {
@@ -74,70 +95,76 @@ export default function InvoicesTable({ currentPage }: InvoicesTableProps) {
 
   if (loading) {
     return (
-      <div className="rounded-md border bg-muted/40 p-4 text-sm text-muted-foreground">
-        Loading invoices...
+      <div className="flex items-center justify-center rounded-card border border-border bg-surface p-8">
+        <Spinner label="Loading invoices…" className="h-6 w-6 text-brand" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="rounded-md border border-destructive bg-destructive/10 p-4 text-destructive">
+      <Alert variant="destructive" title="Could not load invoices">
         {error}
-      </div>
+      </Alert>
     );
   }
 
   return (
-    <div className="rounded-lg border bg-white shadow-sm">
-      <div className="flex items-center justify-between px-4 py-3 text-sm text-muted-foreground">
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between border-b border-border px-4 py-3 text-sm text-muted-foreground">
         <span>Showing {transactions.length} of {formattedTotal} invoices</span>
       </div>
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Invoice</th>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Description</th>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Status</th>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Total</th>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Paid</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-200 bg-white">
-            {transactions.length === 0 ? (
+      {transactions.length === 0 ? (
+        <EmptyState
+          className="rounded-none border-0"
+          title="No invoices found"
+          description="Invoices will appear here once a payment has been recorded."
+        />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-border">
+            <caption className="sr-only">Invoices</caption>
+            <thead className="bg-surface-muted">
               <tr>
-                <td colSpan={5} className="px-6 py-8 text-center text-sm text-muted-foreground">
-                  No invoices found.
-                </td>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Invoice</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Description</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Status</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Total</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Paid</th>
               </tr>
-            ) : (
-              transactions.map((transaction) => (
-                <tr key={transaction.id}>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-gray-900">
-                    #{transaction.payment_details?.id ?? transaction.payment}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-700">
-                    {transaction.payment_details?.description || transaction.transaction_desc}
-                  </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-700 capitalize">
-                    {transaction.status || transaction.transaction_type}
-                  </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-900">
-                    {Intl.NumberFormat('en-KE', {
-                      style: 'currency',
-                      currency: 'KES',
-                    }).format(Number(transaction.amount))}
-                  </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
-                    {new Date(transaction.date_paid).toLocaleString()}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+            </thead>
+            <tbody className="divide-y divide-border bg-surface">
+              {transactions.map((transaction) => {
+                const statusLabel = transaction.status || transaction.transaction_type;
+                return (
+                  <tr key={transaction.id}>
+                    <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-foreground">
+                      #{transaction.payment_details?.id ?? transaction.payment}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-foreground">
+                      {transaction.payment_details?.description || transaction.transaction_desc}
+                    </td>
+                    <td className="whitespace-nowrap px-6 py-4 text-sm">
+                      <Badge variant={statusVariant(statusLabel)} className="capitalize">
+                        {statusLabel}
+                      </Badge>
+                    </td>
+                    <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-foreground">
+                      {Intl.NumberFormat('en-KE', {
+                        style: 'currency',
+                        currency: 'KES',
+                      }).format(Number(transaction.amount))}
+                    </td>
+                    <td className="whitespace-nowrap px-6 py-4 text-sm text-muted-foreground">
+                      {new Date(transaction.date_paid).toLocaleString()}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
   );
 }

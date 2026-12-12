@@ -139,6 +139,10 @@ blacklisted. Do not weaken cookie, CSRF or throttle settings.
 ## Frontend conventions
 
 - One route tree under `frontend/app/` (App Router); do not add a second tree.
+- Follow `docs/design-system.md`: compose the primitives in
+  `frontend/app/Components/ui/` and use semantic tokens (`bg-surface`,
+  `text-muted-foreground`, `border-border`, `bg-brand`, ...) - no raw palette
+  classes or hex colors in pages.
 - Reusable UI in `frontend/app/Components/`, API client in
   `frontend/app/libs/api.ts`, shared types in `frontend/app/type/`.
 - All HTTP goes through `libs/api.ts` (typed errors, CSRF bootstrap,

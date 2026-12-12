@@ -2,9 +2,16 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { MapPin } from 'lucide-react';
 import type { PropertyRecord } from '@/app/type/api';
+import { Badge } from '../ui';
 
 type PropertyCardProps = {
   property: PropertyRecord;
+};
+
+const statusVariants: Record<PropertyRecord['status'], 'success' | 'warning' | 'neutral'> = {
+  available: 'success',
+  pending: 'warning',
+  sold: 'neutral',
 };
 
 export default function PropertyCard({ property }: PropertyCardProps) {
@@ -14,7 +21,7 @@ export default function PropertyCard({ property }: PropertyCardProps) {
   return (
     <Link
       href={`/properties/${encodeURIComponent(property.slug)}`}
-      className="block overflow-hidden rounded-lg bg-white text-left shadow-md transition-[box-shadow,transform] duration-150 hover:shadow-lg active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      className="block overflow-hidden rounded-card border border-border bg-surface text-left shadow-card transition-[box-shadow,transform] duration-150 hover:shadow-pop active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <div className="relative h-48 w-full">
         {imageSrc ? (
@@ -27,20 +34,23 @@ export default function PropertyCard({ property }: PropertyCardProps) {
             unoptimized
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-muted text-muted-foreground">
+          <div className="flex h-full w-full items-center justify-center bg-surface-muted text-muted-foreground">
             No image
           </div>
         )}
-        <span className="absolute right-2 top-2 rounded-full bg-primary/90 px-2 py-1 text-xs font-semibold capitalize text-white">
+        <Badge
+          variant={statusVariants[property.status]}
+          className="absolute right-2 top-2 capitalize shadow-sm"
+        >
           {property.status}
-        </span>
+        </Badge>
       </div>
       <div className="p-4">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="line-clamp-2 text-lg font-semibold text-gray-900">
+          <h3 className="line-clamp-2 text-lg font-semibold text-foreground">
             {property.title}
           </h3>
-          <span className="whitespace-nowrap text-lg font-bold text-primary">
+          <span className="whitespace-nowrap text-lg font-bold text-brand">
             {Intl.NumberFormat('en-KE', {
               style: 'currency',
               currency: 'KES',
@@ -48,7 +58,7 @@ export default function PropertyCard({ property }: PropertyCardProps) {
             }).format(Number(property.price))}
           </span>
         </div>
-        <div className="mt-2 flex items-center text-gray-600">
+        <div className="mt-2 flex items-center text-muted-foreground">
           <MapPin aria-hidden="true" className="mr-1 h-4 w-4" />
           <span className="text-sm">
             {[property.address, property.city].filter(Boolean).join(', ')}
@@ -57,12 +67,9 @@ export default function PropertyCard({ property }: PropertyCardProps) {
         {property.features && property.features.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">
             {property.features.slice(0, 3).map((feature) => (
-              <span
-                key={feature.feature_name}
-                className="rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-700"
-              >
+              <Badge key={feature.feature_name} variant="neutral">
                 {feature.feature_name}: {feature.feature_value}
-              </span>
+              </Badge>
             ))}
           </div>
         )}

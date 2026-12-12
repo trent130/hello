@@ -2,17 +2,44 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Nyumba design tokens.
+ * Every color used by the UI should come from here (via the Tailwind theme in
+ * tailwind.config.ts). The product is intentionally light-only: the daisyUI
+ * theme is pinned to "light" and color-scheme stays light even when the OS
+ * prefers dark, so native controls never render black-on-black.
+ */
 :root {
-  /* Keep native controls (inputs, selects, date pickers) in light mode even
-     when the operating system prefers dark. */
   color-scheme: light;
+
+  /* Surfaces */
   --background: #ffffff;
-  --foreground: #171717;
-  --muted: #f1f5f9;
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  /* Text */
+  --foreground: #0f172a;
   --muted-foreground: #64748b;
+  --subtle-foreground: #94a3b8;
+
+  /* Brand */
+  --brand: #047857;
+  --brand-strong: #065f46;
+  --brand-soft: #ecfdf5;
+  --brand-foreground: #ffffff;
+
+  /* Feedback */
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --input: #cbd5e1;
+  --destructive-soft: #fef2f2;
+  --success: #15803d;
+  --success-soft: #f0fdf4;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+
+  /* Focus */
   --ring: #059669;
 }
 

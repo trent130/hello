@@ -1,29 +1,24 @@
 "use client";
 
+import { Button, Card } from "./Components/ui";
+
 export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-sm">
-        <h1 className="text-2xl font-bold text-slate-950">Something went wrong</h1>
-        <p className="mt-2 text-slate-600">
+    <main className="flex min-h-screen items-center justify-center bg-surface-muted px-4">
+      <Card className="w-full max-w-md p-8 text-center">
+        <h1 className="text-2xl font-bold text-foreground">Something went wrong</h1>
+        <p className="mt-2 text-muted-foreground">
           The page could not be rendered. Try again, or head back home.
         </p>
         <div className="mt-6 flex justify-center gap-3">
-          <button
-            type="button"
-            onClick={reset}
-            className="rounded-lg bg-emerald-700 px-5 py-2.5 font-semibold text-white active:scale-[0.98] motion-reduce:active:scale-100"
-          >
+          <Button type="button" onClick={reset}>
             Try again
-          </button>
-          <a
-            href="/"
-            className="rounded-lg border border-slate-300 px-5 py-2.5 font-semibold text-slate-700"
-          >
-            Go home
-          </a>
+          </Button>
+          <Button asChild variant="outline">
+            <a href="/">Go home</a>
+          </Button>
         </div>
-      </div>
+      </Card>
     </main>
   );
 }
