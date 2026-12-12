@@ -1,14 +1,14 @@
 argon2-cffi==25.1.0
 argon2-cffi-bindings==26.2.0
-asgiref==3.8.1
+asgiref==3.13.0
 certifi==2026.11.20
-cffi==2.0.0
+cffi==2.1.1
 charset-normalizer==3.3.2
 cryptography==50.0.0
-Django==5.2.20
+Django==6.1.4
 django-cors-headers==4.4.0
 django-filter==24.3
-django-phonenumber-field==8.0.0
+django-phonenumber-field==9.0.0
 django-storages[s3]==1.14.6
 djangorestframework==3.18.3
 djangorestframework-simplejwt==5.5.1
@@ -22,11 +22,11 @@ python-decouple==3.8
 python-dotenv==1.2.2
 requests==2.33.0
 sqlparse==0.6.1
-typing_extensions==4.12.2
+typing_extensions==4.16.0
 tzdata==2024.2
 urllib3==2.8.0
 whitenoise==6.7.0
-fcm_django==2.2.1
+fcm_django==3.2.1
 gunicorn==27.0.1
 
 # OpenAPI schema generation (drf-spectacular) and its runtime dependencies.
