@@ -124,11 +124,17 @@ function RegisterForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-surface-muted px-4 py-20">
-      <div className="w-full max-w-lg rounded-card border border-border bg-surface p-8 shadow-card">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand">Start your search</p>
-        <h1 className="mt-2 text-3xl font-bold text-foreground">Create your Nyumba account</h1>
-        <p className="mt-2 text-muted-foreground">Save properties, contact providers, and request viewings.</p>
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-16">
+      <div className="w-full max-w-lg rounded-sheet border border-border bg-surface p-8 shadow-card">
+        <p className="font-mono text-2xs uppercase tracking-stamp text-brand">
+          Start your search
+        </p>
+        <h1 className="mt-2 font-display text-3xl font-bold text-foreground">
+          Create your Nyumba account
+        </h1>
+        <p className="mt-2 text-muted-foreground">
+          Save properties, contact providers, and request viewings.
+        </p>
         <form onSubmit={submit} noValidate className="mt-8 space-y-5">
           <div className="grid gap-5 sm:grid-cols-2">
             <Field id="first_name" label="First name" error={fieldErrors.first_name}>
@@ -238,7 +244,7 @@ function RegisterForm() {
         </form>
         <p className="mt-6 text-center text-sm text-muted-foreground">
           Already registered?{" "}
-          <Link href="/login" className="font-semibold text-brand underline-offset-4 hover:underline">
+          <Link href="/login" className="font-semibold text-brand underline underline-offset-4 hover:text-brand-strong">
             Sign in
           </Link>
         </p>
@@ -249,7 +255,7 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<main className="min-h-screen bg-surface-muted" />}>
+    <Suspense fallback={<main className="min-h-screen bg-background" />}>
       <RegisterForm />
     </Suspense>
   );

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ApiError, apiClient, fetchAllPages } from "../../libs/api";
 import { useAuth } from "../../Pages/API/AuthProvider";
 import type { InquiryRecord, PropertyOfferRecord, PropertyRecord } from "../../type/api";
-import { Alert, Badge, Button, EmptyState, Field, Input, Select, Skeleton, Textarea } from "../../Components/ui";
+import { Alert, Badge, Button, EmptyState, Field, Input, SectionHeading, Select, Skeleton, Textarea } from "../../Components/ui";
 
 type ProviderApplication = {
   id: number;
@@ -174,11 +174,11 @@ export default function ProviderListingsPage() {
     }
   }
 
-  if (authLoading) return <main className="min-h-screen bg-surface-muted px-6 pb-16 pt-32" />;
+  if (authLoading) return <main className="min-h-screen bg-background px-6 pb-16 pt-12" />;
   if (!user) {
     return (
-      <main className="min-h-screen bg-surface-muted px-6 pb-16 pt-32">
-        <div className="mx-auto max-w-xl rounded-card border border-border bg-surface p-8 text-center shadow-card">
+      <main className="min-h-screen bg-background px-6 pb-16 pt-12">
+        <div className="mx-auto max-w-xl rounded-sheet border border-border bg-surface p-8 text-center shadow-card">
           <h1 className="text-2xl font-bold text-foreground">Provider tools</h1>
           <p className="mt-2 text-muted-foreground">Sign in to apply as a landlord or agent.</p>
           <Button href="/login" className="mt-5">Sign in</Button>
@@ -191,20 +191,25 @@ export default function ProviderListingsPage() {
   const isApproved = user.provider_status === "approved";
 
   return (
-    <main className="min-h-screen bg-surface-muted px-4 pb-16 pt-28 sm:px-6">
-      <div className="mx-auto max-w-7xl">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand">Provider workspace</p>
-        <h1 className="mt-2 text-4xl font-bold tracking-tight text-foreground">Manage your property presence</h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">Submit trustworthy listings, keep details current, and turn interest into conversations.</p>
-        {message && <Alert variant="success" className="mt-6">{message}</Alert>}
-        {error && <Alert variant="destructive" className="mt-6">{error}</Alert>}
+    <main className="min-h-screen bg-background px-4 pb-16 pt-10 sm:px-6">
+      <div className="mx-auto max-w-content">
+        <SectionHeading
+          as="h1"
+          reference={`Sheet ${listings.length}`}
+          description="Submit trustworthy listings, keep details current, and turn interest into conversations."
+          className="mb-8"
+        >
+          Manage your property presence
+        </SectionHeading>
+        {message && <Alert variant="success" className="mb-6">{message}</Alert>}
+        {error && <Alert variant="destructive" className="mb-6">{error}</Alert>}
         {!isApproved ? (
           <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_24rem]">
-            <section className="rounded-card border border-border bg-surface p-6 shadow-card">
-              <h2 className="text-2xl font-semibold text-foreground">Become a verified provider</h2>
+            <section className="rounded-sheet border border-border bg-surface p-6 shadow-card">
+              <h2 className="font-display text-2xl font-semibold text-foreground">Become a verified provider</h2>
               <p className="mt-2 text-muted-foreground">Approved landlords and agents can submit listings for review.</p>
               {latestApplication && (
-                <div className="mt-5 rounded-control bg-surface-muted p-4 text-sm">
+                <div className="mt-5 rounded-sheet border border-border bg-surface-muted p-4 text-sm">
                   <p className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
                     Latest application:
                     <Badge variant={applicationStatusVariant(latestApplication.status)} className="capitalize">{latestApplication.status}</Badge>
@@ -213,8 +218,8 @@ export default function ProviderListingsPage() {
                 </div>
               )}
             </section>
-            <form onSubmit={submitApplication} className="rounded-card border border-border bg-surface p-6 shadow-card">
-              <h2 className="text-xl font-semibold text-foreground">Apply now</h2>
+            <form onSubmit={submitApplication} className="rounded-sheet border border-border bg-surface p-6 shadow-card">
+              <h2 className="font-display text-xl font-semibold text-foreground">Apply now</h2>
               <div className="mt-5 space-y-4">
                 <Field id="provider-application-type" label="Provider type">
                   {(props) => (
@@ -268,8 +273,8 @@ export default function ProviderListingsPage() {
           </div>
         ) : (
           <div className="mt-8 grid gap-8 lg:grid-cols-[24rem_1fr]">
-            <form onSubmit={submitListing} className="rounded-card border border-border bg-surface p-6 shadow-card">
-              <h2 className="text-xl font-semibold text-foreground">Submit a listing</h2>
+            <form onSubmit={submitListing} className="rounded-sheet border border-border bg-surface p-6 shadow-card">
+              <h2 className="font-display text-xl font-semibold text-foreground">Submit a listing</h2>
               <p className="mt-2 text-sm text-muted-foreground">New and edited listings enter moderation before publication.</p>
               <div className="mt-5 space-y-4">
                 <Field id="listing-title" label="Listing title">
@@ -350,17 +355,17 @@ export default function ProviderListingsPage() {
             <div className="space-y-8">
               <section>
                 <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-xl font-semibold text-foreground">Your listings</h2>
+                  <h2 className="font-display text-xl font-semibold text-foreground">Your listings</h2>
                   <span className="text-sm text-muted-foreground">{loading ? "Loading…" : `${listings.length} loaded`}</span>
                 </div>
                 {listings.length ? (
                   <div className="space-y-4">
                     {listings.map((item) => (
-                      <article key={item.slug} className="rounded-card border border-border bg-surface p-5 shadow-card">
+                      <article key={item.slug} className="rounded-sheet border border-border bg-surface p-5 shadow-card">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
-                            <h3 className="text-lg font-semibold text-foreground">{item.title}</h3>
-                            <p className="mt-1 text-sm text-muted-foreground">{item.city} · {item.listing_type === "rent" ? "For rent" : "For sale"}</p>
+                            <h3 className="font-display text-lg font-semibold text-foreground">{item.title}</h3>
+                            <p className="mt-1 text-sm text-muted-foreground">{item.city} &mdash; {item.listing_type === "rent" ? "For rent" : "For sale"}</p>
                           </div>
                           <Badge variant={moderationStatusVariant(item.moderation_status)} className="capitalize">{item.moderation_status.replace("_", " ")}</Badge>
                         </div>
@@ -368,24 +373,24 @@ export default function ProviderListingsPage() {
                     ))}
                   </div>
                 ) : loading ? (
-                  <Skeleton className="h-24 rounded-card" />
+                  <Skeleton className="h-24 rounded-sheet" />
                 ) : (
                   <EmptyState title="No listings yet" description="Your submitted listings will appear here." />
                 )}
               </section>
               <section>
                 <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-xl font-semibold text-foreground">Incoming inquiries</h2>
+                  <h2 className="font-display text-xl font-semibold text-foreground">Incoming inquiries</h2>
                   <span className="text-sm text-muted-foreground">{loading ? "Loading…" : `${inquiries.length} loaded`}</span>
                 </div>
                 {inquiries.length ? (
                   <div className="space-y-4">
                     {inquiries.map((inquiry) => (
-                      <article key={inquiry.id} className="rounded-card border border-border bg-surface p-5 shadow-card">
+                      <article key={inquiry.id} className="rounded-sheet border border-border bg-surface p-5 shadow-card">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
-                            <h3 className="text-lg font-semibold text-foreground">{inquiry.property_slug}</h3>
-                            <p className="mt-1 text-sm text-muted-foreground">{inquiry.seeker_name} · {inquiry.seeker_email}</p>
+                            <h3 className="font-display text-lg font-semibold text-foreground">{inquiry.property_slug}</h3>
+                            <p className="mt-1 text-sm text-muted-foreground">{inquiry.seeker_name} &mdash; {inquiry.seeker_email}</p>
                           </div>
                           <Select
                             aria-label={`Status for inquiry ${inquiry.id}`}
@@ -413,24 +418,24 @@ export default function ProviderListingsPage() {
                     ))}
                   </div>
                 ) : loading ? (
-                  <Skeleton className="h-24 rounded-card" />
+                  <Skeleton className="h-24 rounded-sheet" />
                 ) : (
                   <EmptyState title="No inquiries yet" description="New inquiries will appear here." />
                 )}
               </section>
               <section>
                 <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-xl font-semibold text-foreground">Incoming offers</h2>
+                  <h2 className="font-display text-xl font-semibold text-foreground">Incoming offers</h2>
                   <span className="text-sm text-muted-foreground">{loading ? "Loading…" : `${offers.length} loaded`}</span>
                 </div>
                 {offers.length ? (
                   <div className="space-y-4">
                     {offers.map((offer) => (
-                      <article key={offer.id} className="rounded-card border border-border bg-surface p-5 shadow-card">
+                      <article key={offer.id} className="rounded-sheet border border-border bg-surface p-5 shadow-card">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
-                            <h3 className="text-lg font-semibold text-foreground">{offer.property_slug}</h3>
-                            <p className="mt-1 text-sm text-muted-foreground">{offer.seeker_name} · {offer.seeker_email}</p>
+                            <h3 className="font-display text-lg font-semibold text-foreground">{offer.property_slug}</h3>
+                            <p className="mt-1 text-sm text-muted-foreground">{offer.seeker_name} &mdash; {offer.seeker_email}</p>
                             <p className="mt-2 text-lg font-semibold text-foreground">{offer.currency} {Number(offer.amount).toLocaleString()}</p>
                           </div>
                           <Badge variant={offerStatusVariant(offer.status)} className="capitalize">{offer.status}</Badge>
@@ -456,7 +461,7 @@ export default function ProviderListingsPage() {
                     ))}
                   </div>
                 ) : loading ? (
-                  <Skeleton className="h-24 rounded-card" />
+                  <Skeleton className="h-24 rounded-sheet" />
                 ) : (
                   <EmptyState title="No offers yet" description="New offers will appear here." />
                 )}

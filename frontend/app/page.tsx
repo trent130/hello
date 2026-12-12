@@ -1,70 +1,75 @@
-import Image from "next/image";
 import Link from "next/link";
-import Heroimg from "./Public/Image/herohouse.png";
+
 import Homeservice from "./Components/ui/Homeservice";
-import { ChevronDown } from "lucide-react";
 import { Button } from "@/app/Components/ui/Button";
+import { SectionHeading } from "@/app/Components/ui/SectionHeading";
+import { TitleBlock } from "@/app/Components/ui/TitleBlock";
+import { SitePlan } from "@/app/Components/property/SitePlan";
 
 export default function Home() {
   return (
     <main>
-      <section className="mx-auto flex max-w-content flex-col items-center gap-8 px-4 pb-12 pt-24 md:flex-row md:justify-between">
-        <div className="flex-1">
-          <h1 className="mb-4 text-4xl font-bold leading-tight text-foreground sm:text-5xl">
-            Nyumba: your gateway to trusted property in Kenya.
-          </h1>
-          <p className="mb-8 text-xl text-muted-foreground">
-            Nyumba is a user-friendly platform for property solutions, connecting customers
-            and stakeholders.
-          </p>
-          <div className="flex flex-wrap gap-4">
-            <Button size="lg" asChild>
-              <Link href="/properties">Start exploring</Link>
-            </Button>
-            <Button variant="outline" size="lg" asChild>
-              <Link href="/provider/listings">List property</Link>
-            </Button>
+      <section className="border-b border-border bg-surface">
+        <div className="mx-auto grid max-w-content items-center gap-10 px-4 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-20">
+          <div>
+            <h1 className="text-balance font-display text-4xl font-bold leading-[1.08] tracking-tight text-foreground sm:text-5xl">
+              Every home starts as a plot of land. Know yours before you sign.
+            </h1>
+            <p className="mt-5 max-w-measure text-lg leading-relaxed text-muted-foreground">
+              Nyumba lists homes, apartments and land across Kenya with the details that
+              decide a purchase: locality, plot size, price, and the provider on the
+              other end.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button size="lg" asChild>
+                <Link href="/properties">Explore listings</Link>
+              </Button>
+              <Button variant="outline" size="lg" asChild>
+                <Link href="/provider/listings">List a property</Link>
+              </Button>
+            </div>
           </div>
-        </div>
-        <div className="flex-1">
-          <Image
-            src={Heroimg}
-            alt="Colorful house illustration"
-            width={400}
-            height={400}
-            className="h-auto w-full max-w-[400px] object-contain"
-          />
+
+          <div className="sheet-grid rounded-sheet border border-border bg-surface p-4 sm:p-6">
+            <SitePlan />
+          </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-content px-4 py-12">
-        <ChevronDown aria-hidden="true" className="mx-auto mb-8 h-6 w-6 text-subtle" />
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <StatItem title="Your Property Portfolio" value="$802,906,041" />
-          <StatItem title="Current Property Value" value="7,366%" />
-          <StatItem title="Total Properties Listed" value="Over $3 billion" />
-          <StatItem title="% Properties Listed" value="90.4%" />
-        </div>
-        <p className="mt-6 text-center text-sm text-muted-foreground">Illustrative figures.</p>
+      <section className="mx-auto max-w-content px-4 py-14">
+        <TitleBlock
+          columns={4}
+          fields={[
+            {
+              label: "Listings",
+              value: "Homes, apartments, land",
+            },
+            {
+              label: "Coverage",
+              value: "Kenya, county by county",
+            },
+            {
+              label: "Providers",
+              value: "Verified landlords and agents",
+            },
+            {
+              label: "Payment",
+              value: "M-Pesa, once an offer is accepted",
+            },
+          ]}
+        />
       </section>
 
       <section className="mx-auto max-w-content px-4 pb-16">
+        <SectionHeading
+          reference="Drawing set"
+          description="Three ways to move, whether you are buying, renting, or listing."
+          className="mb-8"
+        >
+          Choose a path
+        </SectionHeading>
         <Homeservice />
       </section>
     </main>
-  );
-}
-
-interface StatItemProps {
-  title: string;
-  value: string;
-}
-
-function StatItem({ title, value }: StatItemProps) {
-  return (
-    <div className="rounded-card border border-border bg-surface p-6 shadow-card">
-      <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
-      <p className="mt-2 text-3xl font-bold text-foreground md:text-4xl">{value}</p>
-    </div>
   );
 }

@@ -4,9 +4,14 @@ import { Button, Card } from "./Components/ui";
 
 export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-surface-muted px-4">
+    <main className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-md p-8 text-center">
-        <h1 className="text-2xl font-bold text-foreground">Something went wrong</h1>
+        <p className="font-mono text-2xs uppercase tracking-stamp text-brand">
+          Drawing error
+        </p>
+        <h1 className="mt-2 font-display text-2xl font-bold text-foreground">
+          Something went wrong
+        </h1>
         <p className="mt-2 text-muted-foreground">
           The page could not be rendered. Try again, or head back home.
         </p>

@@ -74,8 +74,8 @@ export default function AccountProfilePage() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-surface-muted">
-        <div className="mx-auto max-w-7xl px-4 pt-32">
+      <div className="min-h-screen bg-background">
+        <div className="mx-auto max-w-7xl px-4 pt-10">
           <Skeleton className="h-10 w-64" />
         </div>
       </div>
@@ -84,10 +84,10 @@ export default function AccountProfilePage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-surface-muted">
-        <main className="mx-auto max-w-xl px-4 pb-16 pt-32 text-center">
-          <div className="rounded-card border border-border bg-surface p-8 shadow-card">
-            <h1 className="text-2xl font-bold text-foreground">Account profile</h1>
+      <div className="min-h-screen bg-background">
+        <main className="mx-auto max-w-xl px-4 pb-16 pt-10 text-center">
+          <div className="rounded-sheet border border-border bg-surface p-8 shadow-card">
+            <h1 className="font-display text-2xl font-bold text-foreground">Account profile</h1>
             <p className="mt-2 text-muted-foreground">Sign in to see your account details.</p>
             <Button href="/login?next=/Pages/profile" className="mt-5">
               Sign in
@@ -99,15 +99,15 @@ export default function AccountProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-muted">
-      <header className="border-b border-border bg-surface pb-10 pt-24">
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-border bg-surface pb-10">
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
           <div className="flex items-center space-x-4">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft">
               <User className="h-6 w-6 text-brand" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground">{displayName}</h1>
+              <h1 className="font-display text-2xl font-bold text-foreground">{displayName}</h1>
               <p className="text-sm text-muted-foreground">
                 {roleLabels[profile?.user_type ?? ''] ?? 'Account'}
               </p>
@@ -125,7 +125,7 @@ export default function AccountProfilePage() {
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-4">
           <nav className="lg:col-span-1" aria-label="Profile sections">
-            <div className="rounded-card border border-border bg-surface p-4 shadow-card">
+            <div className="rounded-sheet border border-border bg-surface p-4 shadow-card">
               <ul className="space-y-2">
                 {[
                   { id: 'personal', icon: User, label: 'Personal information' },
@@ -153,7 +153,7 @@ export default function AccountProfilePage() {
 
           <div className="space-y-6 lg:col-span-3">
             {loading ? (
-              <div className="rounded-card border border-border bg-surface p-6 shadow-card">
+              <div className="rounded-sheet border border-border bg-surface p-6 shadow-card">
                 <Skeleton className="h-6 w-1/3" />
                 <div className="mt-4 space-y-2">
                   <Skeleton className="h-4 w-full" />
@@ -163,8 +163,8 @@ export default function AccountProfilePage() {
             ) : (
               <>
                 {activeTab === 'personal' && (
-                  <div className="rounded-card border border-border bg-surface p-6 shadow-card">
-                    <h2 className="mb-6 text-xl font-semibold text-foreground">Personal information</h2>
+                  <div className="rounded-sheet border border-border bg-surface p-6 shadow-card">
+                    <h2 className="mb-6 font-display text-xl font-semibold text-foreground">Personal information</h2>
                     <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                       <div>
                         <p className="block text-sm font-medium text-muted-foreground">Full name</p>
@@ -189,8 +189,8 @@ export default function AccountProfilePage() {
                 )}
 
                 {activeTab === 'provider' && (
-                  <div className="rounded-card border border-border bg-surface p-6 shadow-card">
-                    <h2 className="mb-6 text-xl font-semibold text-foreground">Provider status</h2>
+                  <div className="rounded-sheet border border-border bg-surface p-6 shadow-card">
+                    <h2 className="mb-6 font-display text-xl font-semibold text-foreground">Provider status</h2>
                     <div className="flex items-center space-x-3">
                       {profile?.provider_status === 'approved' ? (
                         <CheckCircle className="h-5 w-5 text-success" aria-hidden="true" />
@@ -213,8 +213,8 @@ export default function AccountProfilePage() {
                 )}
 
                 {activeTab === 'preferences' && (
-                  <div className="rounded-card border border-border bg-surface p-6 shadow-card">
-                    <h2 className="mb-6 text-xl font-semibold text-foreground">Communication preferences</h2>
+                  <div className="rounded-sheet border border-border bg-surface p-6 shadow-card">
+                    <h2 className="mb-6 font-display text-xl font-semibold text-foreground">Communication preferences</h2>
                     <div className="space-y-6">
                       <div>
                         <p className="text-base font-medium text-foreground">Notification methods</p>

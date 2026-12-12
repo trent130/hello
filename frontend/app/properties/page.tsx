@@ -5,7 +5,16 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import PropertyCard from "../Components/property/PropertyCard";
-import { Alert, Button, EmptyState, Field, Input, Select, Skeleton } from "../Components/ui";
+import {
+  Alert,
+  Button,
+  EmptyState,
+  Field,
+  Input,
+  SectionHeading,
+  Select,
+  Skeleton,
+} from "../Components/ui";
 import type { PaginatedResponse, PropertyRecord } from "../type/api";
 import { ApiError, apiClient } from "../libs/api";
 
@@ -43,6 +52,13 @@ function PropertiesContent() {
   const resultsRef = useRef<HTMLDivElement | null>(null);
 
   const currentPage = useMemo(() => searchParams.get("page") ?? "1", [searchParams]);
+  const activeFilterCount = useMemo(
+    () =>
+      Object.entries(filters).filter(
+        ([key, value]) => value && !(key === "ordering" && value === "-listed_at")
+      ).length,
+    [filters]
+  );
 
   useEffect(() => {
     setFilters({
@@ -113,18 +129,29 @@ function PropertiesContent() {
   }
 
   return (
-    <main className="min-h-screen bg-surface-muted px-4 pb-16 pt-28 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="mb-2 text-sm font-semibold uppercase tracking-[0.2em] text-brand">Kenya property market</p>
-            <h1 className="text-4xl font-bold tracking-tight text-foreground">Find a place that fits your life.</h1>
-            <p className="mt-3 max-w-2xl text-muted-foreground">Explore trusted homes, land, and commercial spaces for sale or long-term rent.</p>
-          </div>
-          <Link href="/saved" className="rounded text-sm font-semibold text-brand hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">View saved properties →</Link>
-        </div>
+    <main className="min-h-screen bg-background px-4 pb-16 pt-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-content">
+        <SectionHeading
+          as="h1"
+          reference={`Sheet ${currentPage}`}
+          description="Homes, apartments and land for sale or long-term rent across Kenya."
+          action={
+            <Link
+              href="/saved"
+              className="rounded-control text-sm font-semibold text-brand underline underline-offset-4 hover:text-brand-strong"
+            >
+              Saved properties
+            </Link>
+          }
+          className="mb-8"
+        >
+          Property register
+        </SectionHeading>
 
-        <form onSubmit={applyFilters} className="mb-8 rounded-card border border-border bg-surface p-4 shadow-card sm:p-6">
+        <form
+          onSubmit={applyFilters}
+          className="mb-10 rounded-sheet border border-border bg-surface p-4 shadow-card sm:p-6"
+        >
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <Field id="property-search" label="Search" className="lg:col-span-2">
               {(props) => (
@@ -213,30 +240,51 @@ function PropertiesContent() {
               )}
             </Field>
           </div>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Button type="submit" disabled={loading}>Search properties</Button>
-            <Button type="button" variant="outline" onClick={resetFilters}>Reset</Button>
+          <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-5">
+            <Button type="submit" disabled={loading}>
+              Search properties
+            </Button>
+            <Button type="button" variant="outline" onClick={resetFilters}>
+              Reset
+            </Button>
+            {activeFilterCount > 0 ? (
+              <p className="font-mono text-2xs uppercase tracking-stamp text-subtle">
+                {activeFilterCount} filter{activeFilterCount === 1 ? "" : "s"} applied
+              </p>
+            ) : null}
           </div>
         </form>
 
         {loading ? (
           <div aria-busy="true" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             <span className="sr-only" role="status">Loading properties…</span>
-            <Skeleton className="h-80 rounded-card" />
-            <Skeleton className="h-80 rounded-card" />
-            <Skeleton className="h-80 rounded-card" />
+            <Skeleton className="h-80 rounded-sheet" />
+            <Skeleton className="h-80 rounded-sheet" />
+            <Skeleton className="h-80 rounded-sheet" />
           </div>
         ) : error ? (
           <Alert variant="destructive">{error}. Try adjusting your search.</Alert>
         ) : data?.results.length ? (
           <>
-            <div ref={resultsRef} className="mb-4 flex items-center justify-between text-sm text-muted-foreground"><span aria-live="polite">{data.count} properties found</span><span>Page {currentPage}</span></div>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {data.results.map((property) => <PropertyCard key={property.slug} property={property} />)}
+            <div
+              ref={resultsRef}
+              className="mb-4 flex items-center justify-between border-b border-border pb-3 font-mono text-2xs uppercase tracking-stamp text-subtle"
+            >
+              <span aria-live="polite">{data.count} properties found</span>
+              <span>Page {currentPage}</span>
             </div>
-            <div className="mt-8 flex justify-center gap-3">
-              <Button variant="outline" disabled={!data.previous} onClick={() => movePage(data.previous)}>Previous</Button>
-              <Button variant="outline" disabled={!data.next} onClick={() => movePage(data.next)}>Next</Button>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {data.results.map((property) => (
+                <PropertyCard key={property.slug} property={property} />
+              ))}
+            </div>
+            <div className="mt-10 flex justify-center gap-3">
+              <Button variant="outline" disabled={!data.previous} onClick={() => movePage(data.previous)}>
+                Previous
+              </Button>
+              <Button variant="outline" disabled={!data.next} onClick={() => movePage(data.next)}>
+                Next
+              </Button>
             </div>
           </>
         ) : (
@@ -252,5 +300,17 @@ function PropertiesContent() {
 }
 
 export default function PropertiesPage() {
-  return <Suspense fallback={<main className="min-h-screen bg-surface-muted px-6 pb-16 pt-32"><div className="mx-auto max-w-7xl"><Skeleton className="h-12 w-1/2" /></div></main>}><PropertiesContent /></Suspense>;
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-background px-6 pb-16 pt-12">
+          <div className="mx-auto max-w-content">
+            <Skeleton className="h-12 w-1/2" />
+          </div>
+        </main>
+      }
+    >
+      <PropertiesContent />
+    </Suspense>
+  );
 }

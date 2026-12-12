@@ -40,10 +40,14 @@ function LoginForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-surface-muted px-4 py-20">
-      <div className="w-full max-w-md rounded-card border border-border bg-surface p-8 shadow-card">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand">Welcome back</p>
-        <h1 className="mt-2 text-3xl font-bold text-foreground">Sign in to Nyumba</h1>
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-16">
+      <div className="w-full max-w-md rounded-sheet border border-border bg-surface p-8 shadow-card">
+        <p className="font-mono text-2xs uppercase tracking-stamp text-brand">
+          Welcome back
+        </p>
+        <h1 className="mt-2 font-display text-3xl font-bold text-foreground">
+          Sign in to Nyumba
+        </h1>
         <p className="mt-2 text-muted-foreground">
           Continue your search and manage your enquiries.
         </p>
@@ -83,7 +87,7 @@ function LoginForm() {
         </form>
         <p className="mt-6 text-center text-sm text-muted-foreground">
           New to Nyumba?{" "}
-          <Link href="/register" className="font-semibold text-brand underline-offset-4 hover:underline">
+          <Link href="/register" className="font-semibold text-brand underline underline-offset-4 hover:text-brand-strong">
             Create an account
           </Link>
         </p>
@@ -94,7 +98,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<main className="min-h-screen bg-surface-muted" />}>
+    <Suspense fallback={<main className="min-h-screen bg-background" />}>
       <LoginForm />
     </Suspense>
   );

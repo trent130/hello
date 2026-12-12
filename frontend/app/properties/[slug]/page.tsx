@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 
 import PropertyDetails from "../../Components/property/PropertyDetails";
 import { Alert, Button, Field, Input, Select, Skeleton, Textarea } from "../../Components/ui";
@@ -18,7 +19,7 @@ function InquiryForm({ property }: { property: PropertyRecord }) {
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
 
-  if (!user) return <div className="rounded-card border border-border bg-surface p-6 shadow-card"><h2 className="text-xl font-semibold text-foreground">Interested in this property?</h2><p className="mt-2 text-muted-foreground">Sign in to contact the provider or request a viewing.</p><Button href="/login" className="mt-5">Sign in to enquire</Button></div>;
+  if (!user) return <div className="rounded-sheet border border-border bg-surface p-6 shadow-card"><h2 className="font-display text-xl font-semibold text-foreground">Interested in this property?</h2><p className="mt-2 text-muted-foreground">Sign in to contact the provider or request a viewing.</p><Button href="/login" className="mt-5">Sign in to enquire</Button></div>;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,8 +43,8 @@ function InquiryForm({ property }: { property: PropertyRecord }) {
   }
 
   return (
-    <form onSubmit={submit} className="rounded-card border border-border bg-surface p-6 shadow-card">
-      <h2 className="text-xl font-semibold text-foreground">Contact the provider</h2>
+    <form onSubmit={submit} className="rounded-sheet border border-border bg-surface p-6 shadow-card">
+      <h2 className="font-display text-xl font-semibold text-foreground">Contact the provider</h2>
       <p className="mt-2 text-sm text-muted-foreground">Ask a question or suggest a time for a viewing.</p>
       <div className="mt-5 space-y-4">
         <Field id="inquiry-type" label="Request type">
@@ -97,7 +98,7 @@ function OfferForm({ property }: { property: PropertyRecord }) {
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
 
-  if (!user) return <div className="rounded-card border border-border bg-surface p-6 shadow-card"><h2 className="text-xl font-semibold text-foreground">Ready to take the next step?</h2><p className="mt-2 text-sm text-muted-foreground">Sign in to submit an offer or reservation request.</p><Button href="/login" className="mt-5">Sign in to make an offer</Button></div>;
+  if (!user) return <div className="rounded-sheet border border-border bg-surface p-6 shadow-card"><h2 className="font-display text-xl font-semibold text-foreground">Ready to take the next step?</h2><p className="mt-2 text-sm text-muted-foreground">Sign in to submit an offer or reservation request.</p><Button href="/login" className="mt-5">Sign in to make an offer</Button></div>;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -122,8 +123,8 @@ function OfferForm({ property }: { property: PropertyRecord }) {
   }
 
   return (
-    <form onSubmit={submit} className="rounded-card border border-border bg-surface p-6 shadow-card">
-      <h2 className="text-xl font-semibold text-foreground">Make an offer</h2>
+    <form onSubmit={submit} className="rounded-sheet border border-border bg-surface p-6 shadow-card">
+      <h2 className="font-display text-xl font-semibold text-foreground">Make an offer</h2>
       <p className="mt-2 text-sm text-muted-foreground">This starts a conversation. Payment is only handled after both parties agree.</p>
       <div className="mt-5 space-y-4">
         <Field id="offer-type" label="Request type">
@@ -214,29 +215,26 @@ export default function PropertyPage() {
     }
   }
 
-  if (loading) return <main className="min-h-screen bg-surface-muted px-6 pb-16 pt-32"><div className="mx-auto max-w-6xl"><Skeleton className="h-[30rem] rounded-card" /></div></main>;
-  if (error || !property) return <main className="min-h-screen bg-surface-muted px-6 pb-16 pt-32"><div className="mx-auto max-w-2xl"><Alert variant="destructive">{error ?? "Property not found."}</Alert></div></main>;
+  if (loading) return <main className="min-h-screen bg-background px-6 pb-16 pt-10"><div className="mx-auto max-w-content"><Skeleton className="h-[30rem] rounded-sheet" /></div></main>;
+  if (error || !property) return <main className="min-h-screen bg-background px-6 pb-16 pt-10"><div className="mx-auto max-w-2xl"><Alert variant="destructive">{error ?? "Property not found."}</Alert></div></main>;
 
   return (
-    <main className="min-h-screen bg-surface-muted px-4 pb-16 pt-28 sm:px-6">
-      <div className="mx-auto max-w-6xl">
-        <div className="mb-5 flex items-center justify-between">
-          <Button variant="ghost" onClick={() => router.back()}>← Back to properties</Button>
+    <main className="min-h-screen bg-background px-4 pb-16 pt-8 sm:px-6">
+      <div className="mx-auto max-w-content">
+        <div className="mb-6 flex items-center justify-between gap-4 border-b border-border pb-4">
+          <Button variant="ghost" onClick={() => router.back()} className="-ml-3">
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+            Back to properties
+          </Button>
           {user && (
             <Button variant="outline" onClick={toggleSaved} disabled={savingFavorite}>
               {savingFavorite ? "Saving…" : saved ? "Saved" : "Save property"}
             </Button>
           )}
         </div>
-        <PropertyDetails property={property} onBack={() => router.back()} />
+        <PropertyDetails property={property} />
         <div className="mt-8 grid gap-8 lg:grid-cols-2">
-          <div className="space-y-8">
-            <div className="rounded-card bg-brand-soft p-6">
-              <h2 className="text-xl font-semibold text-foreground">A clearer way to move</h2>
-              <p className="mt-2 text-muted-foreground">Ask questions, request a viewing, and keep your property search in one place.</p>
-            </div>
-            <OfferForm property={property} />
-          </div>
+          <OfferForm property={property} />
           <InquiryForm property={property} />
         </div>
       </div>

@@ -6,8 +6,10 @@ const iconClassName = "mt-1 h-6 w-6 shrink-0 text-brand";
 
 export default function ContactInfo() {
   return (
-    <Card className="bg-surface-muted p-8">
-      <h3 className="mb-6 text-lg font-medium text-foreground">Contact Information</h3>
+    <Card className="bg-surface p-8">
+      <h3 className="mb-6 font-display text-lg font-semibold text-foreground">
+        Contact information
+      </h3>
       <div className="space-y-6">
         <div className="flex items-start">
           <MapPin aria-hidden="true" className={iconClassName} />

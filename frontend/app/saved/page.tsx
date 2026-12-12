@@ -6,7 +6,7 @@ import PropertyCard from "../Components/property/PropertyCard";
 import type { FavoriteRecord } from "../type/api";
 import { ApiError, fetchAllPages } from "../libs/api";
 import { useAuth } from "../Pages/API/AuthProvider";
-import { Alert, Button, EmptyState, Skeleton } from "../Components/ui";
+import { Alert, Button, EmptyState, SectionHeading, Skeleton } from "../Components/ui";
 
 export default function SavedPropertiesPage() {
   const { user, loading: authLoading } = useAuth();
@@ -39,8 +39,8 @@ export default function SavedPropertiesPage() {
 
   if (authLoading) {
     return (
-      <main className="min-h-screen bg-surface-muted px-6 pb-16 pt-32">
-        <div className="mx-auto max-w-7xl">
+      <main className="min-h-screen bg-background px-6 pb-16 pt-12">
+        <div className="mx-auto max-w-content">
           <Skeleton className="h-10 w-64" />
         </div>
       </main>
@@ -49,36 +49,50 @@ export default function SavedPropertiesPage() {
 
   if (!user) {
     return (
-      <main className="min-h-screen bg-surface-muted px-6 pb-16 pt-32">
-        <div className="mx-auto max-w-xl rounded-card border border-border bg-surface p-8 text-center shadow-card">
-          <h1 className="text-2xl font-bold text-foreground">Your saved properties</h1>
-          <p className="mt-2 text-muted-foreground">Sign in to keep a shortlist while you search.</p>
-          <Button href="/login" className="mt-5">Sign in</Button>
+      <main className="min-h-screen bg-background px-6 pb-16 pt-12">
+        <div className="mx-auto max-w-xl rounded-sheet border border-border bg-surface p-8 text-center shadow-card">
+          <h1 className="font-display text-2xl font-bold text-foreground">
+            Your saved properties
+          </h1>
+          <p className="mt-2 text-muted-foreground">
+            Sign in to keep a shortlist while you search.
+          </p>
+          <Button href="/login" className="mt-5">
+            Sign in
+          </Button>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-surface-muted px-4 pb-16 pt-28 sm:px-6">
-      <div className="mx-auto max-w-7xl">
-        <h1 className="text-4xl font-bold tracking-tight text-foreground">Saved properties</h1>
-        <p className="mt-2 text-muted-foreground">Keep the places you want to revisit close.</p>
+    <main className="min-h-screen bg-background px-4 pb-16 pt-10 sm:px-6">
+      <div className="mx-auto max-w-content">
+        <SectionHeading
+          as="h1"
+          reference={`Sheet ${favorites.length}`}
+          description="Keep the places you want to revisit close."
+          className="mb-8"
+        >
+          Saved properties
+        </SectionHeading>
+
         {error ? (
-          <Alert variant="destructive" className="mt-6">{error}</Alert>
+          <Alert variant="destructive">{error}</Alert>
         ) : loading ? (
-          <div aria-busy="true" className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div aria-busy="true" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             <span className="sr-only" role="status">Loading saved properties…</span>
-            <Skeleton className="h-80 rounded-card" />
-            <Skeleton className="h-80 rounded-card" />
+            <Skeleton className="h-80 rounded-sheet" />
+            <Skeleton className="h-80 rounded-sheet" />
           </div>
         ) : favorites.length ? (
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {favorites.map((favorite) => <PropertyCard key={favorite.id} property={favorite.property_details} />)}
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {favorites.map((favorite) => (
+              <PropertyCard key={favorite.id} property={favorite.property_details} />
+            ))}
           </div>
         ) : (
           <EmptyState
-            className="mt-8"
             title="Nothing saved yet"
             description="Explore the market and save the properties that feel right."
             action={<Button href="/properties">Explore properties</Button>}

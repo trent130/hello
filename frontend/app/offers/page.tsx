@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, apiClient, fetchAllPages } from "../libs/api";
 import { useAuth } from "../Pages/API/AuthProvider";
 import type { PaginatedResponse, PaymentIntentRecord, PropertyOfferRecord } from "../type/api";
-import { Alert, Badge, Button, EmptyState, Field, Input, Skeleton } from "../Components/ui";
+import { Alert, Badge, Button, EmptyState, Field, Input, SectionHeading, Skeleton } from "../Components/ui";
 
 function newIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -135,12 +135,12 @@ export default function OffersPage() {
     return () => window.clearInterval(timer);
   }, [paymentIntents]);
 
-  if (authLoading) return <main className="min-h-screen bg-surface-muted px-6 pb-16 pt-32" />;
+  if (authLoading) return <main className="min-h-screen bg-background px-6 pb-16 pt-12" />;
   if (!user) {
     return (
-      <main className="min-h-screen bg-surface-muted px-6 pb-16 pt-32">
-        <div className="mx-auto max-w-xl rounded-card border border-border bg-surface p-8 text-center shadow-card">
-          <h1 className="text-2xl font-bold text-foreground">Your offers</h1>
+      <main className="min-h-screen bg-background px-6 pb-16 pt-12">
+        <div className="mx-auto max-w-xl rounded-sheet border border-border bg-surface p-8 text-center shadow-card">
+          <h1 className="font-display text-2xl font-bold text-foreground">Your offers</h1>
           <p className="mt-2 text-muted-foreground">Sign in to track offers and reservation requests.</p>
           <Button href="/login" className="mt-5">Sign in</Button>
         </div>
@@ -149,41 +149,46 @@ export default function OffersPage() {
   }
 
   return (
-    <main className="min-h-screen bg-surface-muted px-4 pb-16 pt-28 sm:px-6">
+    <main className="min-h-screen bg-background px-4 pb-16 pt-10 sm:px-6">
       <div className="mx-auto max-w-4xl">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand">Your account</p>
-        <h1 className="mt-2 text-4xl font-bold tracking-tight text-foreground">Offers and reservation requests</h1>
-        <p className="mt-3 text-muted-foreground">Keep track of the conversations that could become your next move.</p>
+        <SectionHeading
+          as="h1"
+          reference={`Sheet ${offers.length}`}
+          description="Keep track of the conversations that could become your next move."
+          className="mb-8"
+        >
+          Offers and reservation requests
+        </SectionHeading>
 
-        {error && <Alert variant="destructive" className="mt-6">{error}</Alert>}
+        {error && <Alert variant="destructive" className="mb-6">{error}</Alert>}
 
         {loading ? (
-          <div aria-busy="true" className="mt-8 space-y-4">
+          <div aria-busy="true" className="space-y-4">
             <span className="sr-only" role="status">Loading offers…</span>
-            <Skeleton className="h-40 rounded-card" />
-            <Skeleton className="h-40 rounded-card" />
+            <Skeleton className="h-40 rounded-sheet" />
+            <Skeleton className="h-40 rounded-sheet" />
           </div>
         ) : offers.length ? (
-          <div className="mt-8 space-y-4">
+          <div className="space-y-4">
             {offers.map((offer) => {
               const intent = paymentIntents[offer.id];
               return (
-                <article key={offer.id} className="rounded-card border border-border bg-surface p-6 shadow-card">
+                <article key={offer.id} className="rounded-sheet border border-border bg-surface p-6 shadow-card">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <Link href={`/properties/${encodeURIComponent(offer.property_slug)}`} className="rounded-sm text-lg font-semibold text-foreground hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">{offer.property_slug}</Link>
-                      <p className="mt-1 text-sm capitalize text-muted-foreground">{offer.offer_type} · {offer.currency} {Number(offer.amount).toLocaleString()}</p>
+                      <Link href={`/properties/${encodeURIComponent(offer.property_slug)}`} className="rounded-control font-display text-lg font-semibold text-foreground hover:text-brand">{offer.property_slug}</Link>
+                      <p className="mt-1 text-sm capitalize text-muted-foreground">{offer.offer_type} &mdash; {offer.currency} {Number(offer.amount).toLocaleString()}</p>
                     </div>
                     <Badge variant={offerStatusVariants[offer.status]} className="capitalize">{offer.status}</Badge>
                   </div>
                   {offer.message && <p className="mt-4 whitespace-pre-wrap text-foreground">{offer.message}</p>}
                   {offer.provider_response && (
-                    <div className="mt-4 rounded-control bg-brand-soft p-4 text-sm text-foreground">
+                    <div className="mt-4 rounded-control border-l-2 border-brand bg-brand-soft p-4 text-sm text-foreground">
                       <p className="font-semibold">Provider response</p>
                       <p className="mt-1 whitespace-pre-wrap">{offer.provider_response}</p>
                     </div>
                   )}
-                  {offer.expires_at && <p className="mt-4 text-xs text-subtle">Expires {new Date(offer.expires_at).toLocaleString()}</p>}
+                  {offer.expires_at && <p className="mt-4 font-mono text-2xs uppercase tracking-stamp text-subtle">Expires {new Date(offer.expires_at).toLocaleString()}</p>}
 
                   {offer.status === "submitted" && (
                     <Button
@@ -203,7 +208,7 @@ export default function OffersPage() {
                         event.preventDefault();
                         void startPayment(offer);
                       }}
-                      className="mt-5 rounded-card border border-border bg-brand-soft p-4"
+                      className="mt-5 rounded-sheet border border-border bg-brand-soft p-4"
                     >
                       <p className="font-semibold text-foreground">Secure the agreement</p>
                       <p className="mt-1 text-sm text-muted-foreground">Start an M-Pesa payment for the accepted offer. The payment is only marked successful after the provider callback.</p>

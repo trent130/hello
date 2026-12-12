@@ -2,7 +2,7 @@ import { Spinner } from "./Components/ui";
 
 export default function Loading() {
   return (
-    <main aria-busy="true" className="flex min-h-screen items-center justify-center bg-surface-muted">
+    <main aria-busy="true" className="flex min-h-screen items-center justify-center bg-background">
       <Spinner
         label="Loading…"
         className="h-10 w-10 border-4 border-border border-t-brand"
