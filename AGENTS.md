@@ -143,6 +143,15 @@ blacklisted. Do not weaken cookie, CSRF or throttle settings.
   `frontend/app/Components/ui/` and use semantic tokens (`bg-surface`,
   `text-muted-foreground`, `border-border`, `bg-brand`, ...) - no raw palette
   classes or hex colors in pages.
+- The interface is drawn as a **survey sheet**: paper surfaces, hairline rules,
+  a registry-red brand, `font-display` (Zilla Slab) for headings,
+  `font-sans` (IBM Plex Sans) for body, `font-mono` (IBM Plex Mono) for
+  annotations. Fonts are self-hosted woff2 in `frontend/app/fonts/` because the
+  CSP is `font-src 'self'`.
+- Structural labels carry real information. `SectionHeading` takes a `reference`
+  (a sheet number, a count, a status); `TitleBlock` states facts. Do not add
+  decorative kickers, uppercase eyebrows, `->`/`→` link suffixes or
+  middle-dot meta strings.
 - Reusable UI in `frontend/app/Components/`, API client in
   `frontend/app/libs/api.ts`, shared types in `frontend/app/type/`.
 - All HTTP goes through `libs/api.ts` (typed errors, CSRF bootstrap,

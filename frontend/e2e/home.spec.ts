@@ -6,10 +6,10 @@ test("home page shows the hero and links to the property search", async ({ page 
   await page.goto("/");
 
   await expect(
-    page.getByRole("heading", { level: 1, name: /your gateway to trusted property/i })
+    page.getByRole("heading", { level: 1, name: /every home starts as a plot of land/i })
   ).toBeVisible();
 
-  const cta = page.getByRole("link", { name: "Start exploring" });
+  const cta = page.getByRole("link", { name: "Explore listings" });
   await expect(cta).toBeVisible();
 
   // Hover state: the primary CTA changes its background (desktop pointer only).
@@ -34,6 +34,16 @@ test("home page shows the hero and links to the property search", async ({ page 
   await cta.click();
   await expect(page).toHaveURL(/\/properties$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: /find a place that fits your life/i })
+    page.getByRole("heading", { level: 1, name: /property register/i })
   ).toBeVisible();
+});
+
+test("home page draws the site plan with a real caption", async ({ page }) => {
+  await page.goto("/");
+
+  const plan = page.getByRole("img", { name: /site plan/i });
+  await expect(plan).toBeVisible();
+
+  // The plan carries a scale caveat, not a decorative label.
+  await expect(page.getByText(/not to scale/i)).toBeVisible();
 });
