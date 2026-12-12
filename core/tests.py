@@ -117,6 +117,15 @@ class LegacyEndpointDeprecationTest(TestCase):
         self.assertEqual(response.headers["Deprecation"], "true")
 
 
+class CookiePrefixTest(TestCase):
+    def test_host_prefix_is_only_applied_to_secure_cookies(self):
+        from main.settings import _host_prefixed
+
+        self.assertEqual(_host_prefixed("realestate_access", False), "realestate_access")
+        self.assertEqual(_host_prefixed("realestate_access", True), "__Host-realestate_access")
+        self.assertEqual(_host_prefixed("__Host-custom", True), "__Host-custom")
+
+
 class ProjectLayoutTest(TestCase):
     def test_frontend_directory_is_not_an_installed_app(self):
         self.assertFalse(apps.is_installed("frontend"))

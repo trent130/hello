@@ -207,8 +207,6 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 CORS_ALLOW_CREDENTIALS = True
-AUTH_ACCESS_COOKIE = config("AUTH_ACCESS_COOKIE", default="realestate_access")
-AUTH_REFRESH_COOKIE = config("AUTH_REFRESH_COOKIE", default="realestate_refresh")
 AUTH_COOKIE_SECURE = config("AUTH_COOKIE_SECURE", default=not DEBUG, cast=bool)
 AUTH_COOKIE_SAMESITE = config("AUTH_COOKIE_SAMESITE", default="Lax")
 if AUTH_COOKIE_SAMESITE not in {"Lax", "Strict", "None"}:
@@ -220,6 +218,23 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = config("CSRF_COOKIE_SECURE", default=not DEBUG, cast=bool)
 CSRF_COOKIE_SAMESITE = "Lax"
+
+
+def _host_prefixed(name, secure):
+    """Apply the __Host- prefix when the cookie is Secure (it requires Path=/)."""
+    if name.startswith("__Host-"):
+        return name
+    return f"__Host-{name}" if secure else name
+
+
+AUTH_ACCESS_COOKIE = _host_prefixed(
+    config("AUTH_ACCESS_COOKIE", default="realestate_access"), AUTH_COOKIE_SECURE
+)
+# The refresh cookie is path-scoped to the refresh endpoint (S-10), so it
+# cannot use __Host- (which requires Path=/).
+AUTH_REFRESH_COOKIE = config("AUTH_REFRESH_COOKIE", default="realestate_refresh")
+SESSION_COOKIE_NAME = _host_prefixed("sessionid", SESSION_COOKIE_SECURE)
+CSRF_COOKIE_NAME = _host_prefixed("csrftoken", CSRF_COOKIE_SECURE)
 SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=not DEBUG, cast=bool)
 SECURE_HSTS_SECONDS = config("SECURE_HSTS_SECONDS", default=31536000 if not DEBUG else 0, cast=int)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = config(

@@ -42,6 +42,14 @@ one. Important production values:
 | `USE_S3`/`AWS_*` | Durable media storage; otherwise keep the `/app/media` volume. |
 | `PAYMENT_PROVIDER` | Keep `disabled` until payments are approved (see [payments.md](payments.md)). |
 
+### Cookie naming (`__Host-`)
+
+When the cookie settings are `Secure` (the production default behind HTTPS) the
+access, session and CSRF cookies are renamed with the `__Host-` prefix, which
+binds them to the exact host and requires `Path=/`. The refresh cookie keeps its
+plain name because it is path-scoped to the refresh endpoint. Deploying this
+renames cookies, so existing sessions are invalidated once - users log in again.
+
 ## Release checklist
 
 1. Back up the database (see below).
