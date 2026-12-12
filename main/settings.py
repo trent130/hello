@@ -50,6 +50,14 @@ ALLOWED_HOSTS = [
     for host in config("ALLOWED_HOSTS", default="localhost,127.0.0.1").split(",")
     if host.strip()
 ]
+
+# Comma-separated CIDRs allowed to reach /admin/ in production (for example a
+# VPN range). Empty disables the restriction.
+ADMIN_ALLOWED_NETWORKS = [
+    network.strip()
+    for network in config("ADMIN_ALLOWED_NETWORKS", default="").split(",")
+    if network.strip()
+]
 if not DEBUG and "*" in ALLOWED_HOSTS:
     raise ImproperlyConfigured("ALLOWED_HOSTS must not contain '*' when DEBUG is False.")
 
@@ -83,6 +91,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "core.middleware.AdminNetworkRestrictionMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",

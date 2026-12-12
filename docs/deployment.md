@@ -64,6 +64,19 @@ one. Important production values:
 - Cookies and CSRF require matching `CORS_ALLOWED_ORIGINS` /
   `CSRF_TRUSTED_ORIGINS` and a correct UI origin.
 
+## Admin exposure
+
+`/admin/` is a high-value target with no built-in lockout. In production:
+
+- **Restrict it by network.** Set `ADMIN_ALLOWED_NETWORKS` to the CIDRs of a
+  VPN/bastion (for example `10.0.0.0/8,fd00::/8`). Every `/admin/` request from
+  another address gets 403; an invalid entry fails closed and is logged.
+  `REMOTE_ADDR` is what is checked, so behind a proxy make sure it carries the
+  real client address or allowlist the proxy network.
+- **And/or rate-limit it at the edge** (Cloudflare/Caddy/nginx) if it must be
+  reachable more broadly. Django-level throttling alone is weak against
+  distributed attempts.
+
 ## Media
 
 Uploaded media goes to `MEDIA_ROOT` (`/app/media` in compose, a named volume)
