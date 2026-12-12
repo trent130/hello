@@ -1,4 +1,4 @@
-import Table from '@/app/Pages/invoices/table';
+import InvoicesTable from '@/app/Pages/invoices/InvoicesTable';
 import { Suspense } from 'react';
 
 export default async function Page({
@@ -16,7 +16,7 @@ export default async function Page({
                 <h1 className="text-2xl font-bold text-foreground">Invoices</h1>
             </div>
             <Suspense key={currentPage}>
-                <Table currentPage={currentPage} />
+                <InvoicesTable currentPage={currentPage} />
             </Suspense>
         </div>
     );

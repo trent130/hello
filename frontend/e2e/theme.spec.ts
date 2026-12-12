@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 // Regression: with an OS dark-mode preference, daisyUI used to flip the page
-// to a dark color-scheme, making native inputs dark while their text stayed
-// dark (unreadable). The app is designed light, so controls must stay light.
-test.describe("theme", () => {
-  test.use({ colorScheme: "dark" });
-
-  test("inputs stay readable when the OS prefers dark mode", async ({ page }) => {
+// to a dark color-scheme while form text stayed dark (unreadable black on
+// black). The theme is now fully token-driven, so the invariant is: the
+// control's color-scheme matches the OS preference and typed text keeps a
+// readable contrast against the control background in BOTH schemes.
+for (const scheme of ["light", "dark"] as const) {
+  test(`inputs stay readable with a ${scheme} OS preference`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/login");
     const input = page.getByLabel(/email/i).first();
     await expect(input).toBeVisible();
@@ -21,7 +22,7 @@ test.describe("theme", () => {
       };
     });
 
-    expect(styles.colorScheme).toBe("light");
+    expect(styles.colorScheme).toBe(scheme);
 
     const channels = (value: string) => value.match(/\d+/g)!.slice(0, 3).map(Number);
     const luminance = ([r, g, b]: number[]) => {
@@ -33,9 +34,9 @@ test.describe("theme", () => {
     };
     const background = luminance(channels(styles.background));
     const foreground = luminance(channels(styles.color));
-    const contrast = (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
+    const contrast =
+      (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
 
-    // Typed text must remain readable against the control background.
     expect(contrast).toBeGreaterThan(4.5);
   });
-});
+}

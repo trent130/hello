@@ -1,7 +1,8 @@
 # Design system
 
-The UI is a light-only product surface built from semantic tokens and a small
-set of primitives. Import primitives from `frontend/app/Components/ui`.
+The UI is built from semantic tokens and a small set of primitives. Import
+primitives from `frontend/app/Components/ui`. Light is the default palette; a
+deliberate dark palette follows the OS preference.
 
 ## Principles
 
@@ -13,9 +14,10 @@ set of primitives. Import primitives from `frontend/app/Components/ui`.
   which wires `aria-invalid` and `aria-describedby` for you.
 - **Motion is transform/opacity only**, short (150ms), eased out, and disabled
   under `prefers-reduced-motion`. Hover styles are hover-capable devices only.
-- **Light only.** daisyUI is pinned to the light theme and `color-scheme: light`
-  is explicit; never reintroduce OS-driven dark mode without a designed dark
-  palette.
+- **Both schemes are designed.** `:root` holds the light palette and
+  `@media (prefers-color-scheme: dark)` overrides the same tokens (plus
+  `color-scheme`). Never hardcode `white`/`black` or a raw palette color in a
+  component - it will break one of the two schemes.
 
 ## Tokens
 
@@ -69,6 +71,22 @@ Shadows: `shadow-card`, `shadow-pop`.
 
 <EmptyState title="No saved homes yet" description="Tap the heart on a listing." />
 ```
+
+## File naming
+
+Enforced by `npm run check:filenames` (`make frontend-names`, part of
+`frontend-check`):
+
+- **Component modules** (`*.tsx`): PascalCase matching the component, e.g.
+  `Button.tsx`, `PropertyCard.tsx`. Next's reserved route files (`page.tsx`,
+  `layout.tsx`, `error.tsx`, `loading.tsx`, `not-found.tsx`, `global-error.tsx`,
+  `template.tsx`, `route.tsx`, `default.tsx`) are exempt.
+- **Non-component modules** under `app/libs/` and `app/type/`: camelCase, e.g.
+  `api.ts`, `utils.ts` (`*.test.ts` allowed).
+- **Route folders**: lowercase (Next maps them to URL segments). The legacy
+  `app/Pages/` tree is exempt and slated for retirement.
+- **Exports**: named exports for primitives, default exports only for Next
+  route files and legacy pages.
 
 ## Rules
 

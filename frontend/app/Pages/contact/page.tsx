@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card } from '../../Components/ui';
-import ContactForm from '../contact/contactform';
-import ContactInfo from '../contact/contactinfo';
+import ContactForm from '../contact/ContactForm';
+import ContactInfo from '../contact/ContactInfo';
 
 function Contact() {
   return (

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import PropertyCard from "../Components/property/PropertyCard";
 import type { FavoriteRecord } from "../type/api";
 import { ApiError, fetchAllPages } from "../libs/api";
-import { useAuth } from "../Pages/API/authCheck";
+import { useAuth } from "../Pages/API/AuthProvider";
 import { Alert, Button, EmptyState, Skeleton } from "../Components/ui";
 
 export default function SavedPropertiesPage() {

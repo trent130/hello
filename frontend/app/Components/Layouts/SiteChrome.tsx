@@ -15,7 +15,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       {!isBare && (
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:shadow"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-control focus:border focus:border-border focus:bg-surface focus:px-4 focus:py-2 focus:text-foreground focus:shadow-card"
         >
           Skip to content
         </a>

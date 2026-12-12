@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { Providers } from "./Components/providers";
+import { Providers } from "./Components/Providers";
 import { SiteChrome } from "./Components/Layouts/SiteChrome";
 import "./style/globals.css";
 

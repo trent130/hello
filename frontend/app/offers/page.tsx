@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { ApiError, apiClient, fetchAllPages } from "../libs/api";
-import { useAuth } from "../Pages/API/authCheck";
+import { useAuth } from "../Pages/API/AuthProvider";
 import type { PaginatedResponse, PaymentIntentRecord, PropertyOfferRecord } from "../type/api";
 import { Alert, Badge, Button, EmptyState, Field, Input, Skeleton } from "../Components/ui";
 

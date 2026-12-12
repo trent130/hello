@@ -4,10 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Menu, TrendingUp, User, X } from "lucide-react";
-import { Avatar, AvatarFallback } from "../ui/avatar";
+import { Avatar, AvatarFallback } from "../ui/Avatar";
 import { Button } from "../ui/Button";
 import { Skeleton } from "../ui/Spinner";
-import { useAuth } from "../../Pages/API/authCheck";
+import { useAuth } from "../../Pages/API/AuthProvider";
 
 const navigation = [
   { href: "/properties?listing_type=sale", label: "Buy" },

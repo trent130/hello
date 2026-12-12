@@ -16,7 +16,7 @@ export DEBUG ?= True
 endif
 
 .PHONY: check migrate-check test test-app coverage lint fmt schema schema-check \
-	frontend-lint frontend-types frontend-build frontend-check e2e verify
+	frontend-lint frontend-names frontend-types frontend-build frontend-check e2e verify
 
 check:  ## Django system checks
 	$(PYTHON) manage.py check
@@ -52,13 +52,16 @@ schema-check:  ## Fail when docs/openapi.yaml is stale
 frontend-lint:
 	cd frontend && NEXT_PUBLIC_API_BASE_URL=$${NEXT_PUBLIC_API_BASE_URL:-http://127.0.0.1:8000} npm run lint
 
+frontend-names:
+	cd frontend && npm run check:filenames
+
 frontend-types:
 	cd frontend && npx tsc --noEmit
 
 frontend-build:
 	cd frontend && NEXT_PUBLIC_API_BASE_URL=$${NEXT_PUBLIC_API_BASE_URL:-http://127.0.0.1:8000} npm run build
 
-frontend-check: frontend-lint frontend-types frontend-build  ## Frontend lint + types + build
+frontend-check: frontend-lint frontend-names frontend-types frontend-build  ## Frontend lint + names + types + build
 
 # Playwright starts the Django API (throwaway DB under /tmp) and the Next dev
 # server itself. Install the browser once with:

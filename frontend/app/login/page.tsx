@@ -6,7 +6,7 @@ import { Suspense, useRef, useState } from "react";
 
 import { ApiError, apiClient } from "../libs/api";
 import { safeRedirectPath } from "../libs/utils";
-import { useAuth } from "../Pages/API/authCheck";
+import { useAuth } from "../Pages/API/AuthProvider";
 import { Alert, Button, Field, Input } from "../Components/ui";
 
 function LoginForm() {

@@ -1,6 +1,6 @@
 "use client";
 
-import { AuthProvider } from "../Pages/API/authCheck";
+import { AuthProvider } from "../Pages/API/AuthProvider";
 
 interface ProvidersProps {
   children: React.ReactNode;

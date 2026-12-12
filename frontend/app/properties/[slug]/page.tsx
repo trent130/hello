@@ -7,7 +7,7 @@ import PropertyDetails from "../../Components/property/PropertyDetails";
 import { Alert, Button, Field, Input, Select, Skeleton, Textarea } from "../../Components/ui";
 import type { FavoriteRecord, PropertyRecord } from "../../type/api";
 import { ApiError, apiClient } from "../../libs/api";
-import { useAuth } from "../../Pages/API/authCheck";
+import { useAuth } from "../../Pages/API/AuthProvider";
 
 function InquiryForm({ property }: { property: PropertyRecord }) {
   const { user } = useAuth();

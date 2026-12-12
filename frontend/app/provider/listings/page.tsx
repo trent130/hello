@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { ApiError, apiClient, fetchAllPages } from "../../libs/api";
-import { useAuth } from "../../Pages/API/authCheck";
+import { useAuth } from "../../Pages/API/AuthProvider";
 import type { InquiryRecord, PropertyOfferRecord, PropertyRecord } from "../../type/api";
 import { Alert, Badge, Button, EmptyState, Field, Input, Select, Skeleton, Textarea } from "../../Components/ui";
 

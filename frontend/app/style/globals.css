@@ -4,10 +4,10 @@
 
 /*
  * Nyumba design tokens.
- * Every color used by the UI should come from here (via the Tailwind theme in
- * tailwind.config.ts). The product is intentionally light-only: the daisyUI
- * theme is pinned to "light" and color-scheme stays light even when the OS
- * prefers dark, so native controls never render black-on-black.
+ * Every color used by the UI comes from here (via the Tailwind theme in
+ * tailwind.config.ts). The light palette is the default; a deliberate dark
+ * palette follows the OS preference. Both set `color-scheme` so native
+ * controls always match the surrounding surface.
  */
 :root {
   color-scheme: light;
@@ -41,6 +41,37 @@
 
   /* Focus */
   --ring: #059669;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --background: #0b1120;
+    --surface: #111827;
+    --surface-muted: #1e293b;
+    --border: #334155;
+    --border-strong: #475569;
+
+    --foreground: #f1f5f9;
+    --muted-foreground: #94a3b8;
+    --subtle-foreground: #94a3b8;
+
+    --brand: #34d399;
+    --brand-strong: #10b981;
+    --brand-soft: #064e3b;
+    --brand-foreground: #052e16;
+
+    --destructive: #f87171;
+    --destructive-foreground: #450a0a;
+    --destructive-soft: #450a0a;
+    --success: #4ade80;
+    --success-soft: #052e16;
+    --warning: #fbbf24;
+    --warning-soft: #451a03;
+
+    --ring: #34d399;
+  }
 }
 
 body {

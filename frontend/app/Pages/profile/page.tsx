@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bell, CheckCircle, Shield, User } from 'lucide-react';
 import { apiClient } from '@/app/libs/api';
-import { useAuth } from '@/app/Pages/API/authCheck';
+import { useAuth } from '@/app/Pages/API/AuthProvider';
 import { Alert, Badge, Button, Label, Skeleton } from '@/app/Components/ui';
 
 interface AccountProfile {
