@@ -6,9 +6,9 @@ const alertVariants = cva("flex flex-col gap-1 rounded-control border p-4 text-s
   variants: {
     variant: {
       info: "border-border bg-surface-muted text-foreground",
-      success: "border-success/20 bg-success-soft text-success",
-      warning: "border-warning/20 bg-warning-soft text-warning",
-      destructive: "border-destructive/20 bg-destructive-soft text-destructive",
+      success: "border-success/30 bg-success-soft text-success",
+      warning: "border-warning/30 bg-warning-soft text-warning",
+      destructive: "border-destructive/30 bg-destructive-soft text-destructive",
     },
   },
   defaultVariants: {

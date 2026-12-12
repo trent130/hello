@@ -8,6 +8,10 @@ export interface EmptyStateProps extends React.HTMLAttributes<HTMLDivElement> {
   action?: React.ReactNode;
 }
 
+/**
+ * An empty panel drawn as a blank sheet: dashed boundary, a short title, and
+ * the one action that fills it.
+ */
 export function EmptyState({
   icon,
   title,
@@ -19,17 +23,17 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-card border border-dashed border-border bg-surface p-10 text-center",
+        "flex flex-col items-center justify-center rounded-sheet border border-dashed border-border-strong bg-surface p-10 text-center",
         className
       )}
       {...props}
     >
       {icon ? <div className="mb-3 text-subtle">{icon}</div> : null}
-      <p className="text-base font-semibold text-foreground">{title}</p>
+      <p className="font-display text-lg font-semibold text-foreground">{title}</p>
       {description ? (
-        <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>
+        <p className="mt-2 max-w-sm text-sm text-muted-foreground">{description}</p>
       ) : null}
-      {action ? <div className="mt-4">{action}</div> : null}
+      {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
 }

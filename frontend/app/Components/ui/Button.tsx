@@ -9,13 +9,14 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        // A registry stamp: solid red, squared off.
         primary: "bg-brand text-brand-foreground shadow-sm hover:bg-brand-strong",
         secondary: "bg-surface-muted text-foreground hover:bg-border",
         outline: "border border-input bg-surface text-foreground hover:bg-surface-muted",
         ghost: "text-foreground hover:bg-surface-muted",
         destructive:
           "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
-        link: "text-brand underline-offset-4 hover:underline",
+        link: "text-brand underline underline-offset-4 hover:text-brand-strong",
       },
       size: {
         sm: "h-9 px-3",

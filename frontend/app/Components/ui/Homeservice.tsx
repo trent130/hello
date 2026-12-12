@@ -5,28 +5,31 @@ import { ServiceCard } from "./ServiceCard";
 
 const services = [
   {
+    reference: "A-01",
     title: "Buy a home",
     description:
-      "Find your place with an immersive photo experience and the most listings, including things you won’t find anywhere else.",
+      "Browse homes, apartments and land for sale, with the plot details and price up front.",
     buttonText: "Browse homes",
     href: "/properties?listing_type=sale",
     imageNumber: 1,
   },
   {
-    title: "Sell a home",
-    description:
-      "No matter what path you take to sell your home, we can help you navigate a successful sale.",
-    buttonText: "See your options",
-    href: "/provider/listings",
-    imageNumber: 2,
-  },
-  {
+    reference: "A-02",
     title: "Rent a home",
     description:
-      "We’re creating a seamless online experience - from shopping on the largest rental network, to applying, to paying rent.",
+      "Search long-term rentals and request a viewing directly from the provider.",
     buttonText: "Find rentals",
     href: "/properties?listing_type=rent",
     imageNumber: 3,
+  },
+  {
+    reference: "A-03",
+    title: "Sell a home",
+    description:
+      "Apply to list a property, then manage your listings, inquiries and offers in one place.",
+    buttonText: "See your options",
+    href: "/provider/listings",
+    imageNumber: 2,
   },
 ];
 
@@ -37,7 +40,8 @@ export function Homeservice() {
     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
       {services.map((service) => (
         <ServiceCard
-          key={service.title}
+          key={service.reference}
+          reference={service.reference}
           title={service.title}
           description={service.description}
           buttonText={service.buttonText}

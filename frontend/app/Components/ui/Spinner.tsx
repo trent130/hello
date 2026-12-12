@@ -22,7 +22,10 @@ export function Skeleton({
   return (
     <div
       aria-hidden="true"
-      className={cn("animate-pulse rounded-md bg-surface-muted motion-reduce:animate-none", className)}
+      className={cn(
+        "animate-pulse rounded-control bg-surface-muted motion-reduce:animate-none",
+        className
+      )}
       {...props}
     />
   );
