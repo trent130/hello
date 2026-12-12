@@ -15,7 +15,7 @@ Security issues must **not** be filed publicly - see [SECURITY.md](SECURITY.md).
 
 ## Setting up
 
-Prerequisites: Python 3.12, Node 20, npm.
+Prerequisites: Python 3.12, Node 22, npm.
 
 ```bash
 git clone https://github.com/bytecodediary/hello.git

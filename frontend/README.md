@@ -1,11 +1,11 @@
 # Nyumba frontend
 
-Next.js 14 (App Router) + React 18 + TypeScript + Tailwind CSS. This is the UI
+Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS. This is the UI
 for the Django API in the repository root.
 
 ## Requirements
 
-- Node 20 (`.nvmrc`) and npm
+- Node 22 (`.nvmrc`) and npm
 - The backend running at `http://127.0.0.1:8000` (see the root README)
 
 ## Setup

@@ -15,13 +15,13 @@ Next.js App Router app is the UI.
 
 ## Stack and supported versions
 
-- **Backend:** Python 3.12, Django 5.2, Django REST Framework, SimpleJWT,
+- **Backend:** Python 3.12, Django 6.1, Django REST Framework, SimpleJWT,
   django-filter, django-cors-headers, WhiteNoise, Django Storages (S3).
-- **Frontend:** Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS.
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS.
 - **Database:** SQLite for local development; PostgreSQL in Docker/production.
 - **Cache:** local memory by default; Redis (`CACHE_URL`) in production.
 - **Runtime versions are canonical:** Python **3.12** (`.python-version`,
-  Docker, CI) and Node **20** (`frontend/.nvmrc`, Docker, CI). A local `.venv`
+  Docker, CI) and Node **22** (`frontend/.nvmrc`, Docker, CI). A local `.venv`
   may use a newer Python; do not depend on version-specific behavior.
 
 ## Repository map

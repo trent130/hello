@@ -23,21 +23,21 @@ Direct messaging and interactive maps are **not implemented** (roadmap only).
 
 ## Tech stack
 
-- **Backend:** Python 3.12, Django 5.2, Django REST Framework, SimpleJWT,
+- **Backend:** Python 3.12, Django 6.1, Django REST Framework, SimpleJWT,
   django-filter, django-cors-headers.
-- **Frontend:** Node 20, Next.js 14 (App Router), React 18, TypeScript,
+- **Frontend:** Node 22, Next.js 16 (App Router), React 19, TypeScript,
   Tailwind CSS.
 - **Data:** SQLite locally, PostgreSQL in Docker/production; Redis cache in
   production.
 - **Auth:** JWT in HttpOnly cookies with CSRF protection.
 - **Deployment:** Docker + Gunicorn (see [docs/deployment.md](docs/deployment.md)).
 
-Canonical versions: Python 3.12 (`.python-version`) and Node 20
+Canonical versions: Python 3.12 (`.python-version`) and Node 22
 (`frontend/.nvmrc`), matching CI and Docker.
 
 ## Quickstart
 
-Prerequisites: Python 3.12+, Node 20+, npm.
+Prerequisites: Python 3.12+, Node 22+, npm.
 
 ```bash
 git clone https://github.com/bytecodediary/hello.git
