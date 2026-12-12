@@ -15,8 +15,8 @@ export SECRET_KEY ?= dev-only-secret-key-not-for-production
 export DEBUG ?= True
 endif
 
-.PHONY: check migrate-check test test-app lint fmt frontend-lint frontend-types \
-	frontend-build frontend-check verify
+.PHONY: check migrate-check test test-app coverage lint fmt frontend-lint \
+	frontend-types frontend-build frontend-check verify
 
 check:  ## Django system checks
 	$(PYTHON) manage.py check
@@ -30,6 +30,10 @@ test:  ## Full backend test suite
 test-app:  ## One app or test label: make test-app APP=payment
 	@test -n "$(APP)" || { echo "usage: make test-app APP=<django app or test label>"; exit 1; }
 	$(PYTHON) manage.py test $(APP)
+
+coverage:  ## Full suite with the coverage ratchet (fails under the baseline)
+	$(PYTHON) -m coverage run manage.py test
+	$(PYTHON) -m coverage report
 
 lint:  ## Python lint (ruff)
 	$(RUFF) check .

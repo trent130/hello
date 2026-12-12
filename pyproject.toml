@@ -50,6 +50,9 @@ branch = true
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+# Ratchet: measured baseline 80.89% on 2026-12-12; floor set at 80 for
+# cross-Python-version slack. Raise it as coverage improves; never lower it.
+fail_under = 80
 exclude_lines = [
     "pragma: no cover",
     "if TYPE_CHECKING:",

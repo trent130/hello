@@ -37,7 +37,9 @@ jobs:
       - name: Run backend checks and tests
         run: |
           python manage.py check
-          python manage.py test --verbosity 1
+          python -m pip install coverage
+          coverage run manage.py test --verbosity 1
+          coverage report
 
   python-lint:
     runs-on: ubuntu-latest

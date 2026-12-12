@@ -81,6 +81,7 @@ them and no `.env` exists.
 | Python format (changed files) | `.venv/bin/ruff format --check <files>` | no reformat needed |
 | Targeted tests | `make test-app APP=listing` | tests pass |
 | Full backend suite | `make test` | all tests pass |
+| Coverage ratchet | `make coverage` | total coverage >= 81% (never lower it) |
 | Frontend lint | `make frontend-lint` | `No ESLint warnings or errors` |
 | Frontend types | `make frontend-types` | no output |
 | Frontend build | `make frontend-build` | build succeeds |
