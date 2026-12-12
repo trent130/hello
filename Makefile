@@ -56,7 +56,9 @@ frontend-names:
 	cd frontend && npm run check:filenames
 
 frontend-types:
-	cd frontend && npx tsc --noEmit
+	# next-env.d.ts is generated and gitignored (Next 16 guidance), so a fresh
+	# checkout must generate it (and the route types) before type-checking.
+	cd frontend && npx next typegen && npx tsc --noEmit
 
 frontend-build:
 	cd frontend && NEXT_PUBLIC_API_BASE_URL=$${NEXT_PUBLIC_API_BASE_URL:-http://127.0.0.1:8000} npm run build

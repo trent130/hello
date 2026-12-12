@@ -100,6 +100,8 @@ jobs:
           npm run types:api
           git diff --exit-code -- app/type/generated/api.ts
       - run: npm run lint
+      # next-env.d.ts is generated and gitignored (Next 16 guidance).
+      - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm run build
 
