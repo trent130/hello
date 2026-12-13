@@ -9,7 +9,7 @@ Scope: `payment/**` only. Branch `fix/edge-payment`, worktree
 | ID | Status | What changed |
 | --- | --- | --- |
 | EP-36 | fixed | `record_successful_payment` never writes a second `Payment` for one offer. A genuine late success that cannot own the offer's single slot (intent cancelled, another attempt active or already succeeded, or a `Payment` already exists for the offer) is stored as an exception: `requires_review=True`, a reason in `failure_reason`, the sanitized payload kept, and **no** `Payment`/`Transaction`. The DB partial unique constraint on the active intent is the final backstop; an `IntegrityError` rolls the partial ledger write back and flags review. Regression tests cover A-then-B and B-then-A, plus the expiry variant. |
-| EP-60 | fixed | A callback for an intent without provider IDs is now matched by the unguessable URL token plus the provider payload: `CheckoutRequestID`/`MerchantRequestID` are validated when the intent has them and adopted (persisted) when it does not, before `confirm()` runs. `PaymentGatewayError` can carry `provider_data`, and the create view persists any IDs read before a failure. `reconcile_payment_intents` considers intents whose stored success payload carries the IDs even when `checkout_request_id` was empty, and derives the IDs before querying M-Pesa. A genuine success is recoverable without manual DB edits. |
+| EP-60 | fixed | A callback for an intent without provider IDs is now matched by the unguessable URL token plus the provider payload: `CheckoutRequestID`/`MerchantRequestID` are validated when the intent has them and adopted **in memory** when it does not, so `confirm()` can query them. They are persisted on the intent only after confirmation succeeds; a rejected or uncertain confirmation stores the sanitized payload but leaves the intent's IDs untouched (round 2). `PaymentGatewayError` can carry `provider_data`, and the create view persists any IDs read before a failure. `reconcile_payment_intents` considers intents whose stored success payload carries the IDs even when `checkout_request_id` was empty, and derives the IDs from that payload before querying M-Pesa. A genuine success is recoverable without manual DB edits. |
 | EP-20 | fixed | An unexpected exception from `gateway.start()` is caught broadly: the intent is marked `failed` with a generic reason, the offer is released, and the API returns a controlled 503 (never 500). A retry with a new key starts a new attempt. |
 | EP-21 | fixed | A `None`/malformed gateway result (non-dict or missing checkout id) is handled the same way: `failed` with a reason and a controlled 503 instead of a `TypeError` 500. |
 | EP-35 | fixed | Cancel is final for ledgering. The cancel response now carries a `detail` saying the M-Pesa push cannot be revoked and a late success may still arrive and be reviewed for refund. A late success after cancel keeps the intent `cancelled`, sets `requires_review`, and writes no ledger row. |
@@ -30,6 +30,24 @@ Scope: `payment/**` only. Branch `fix/edge-payment`, worktree
 | EP-95 | documented | Offer expiry stays lazy (list views) by design; the accept path independently refuses expired offers, so this is cosmetic/ops. `listing/**` is out of scope. |
 | EP-34 | documented | Cancelling a `failed` intent remains a 200 no-op (status stays `failed`); a `cancelled` intent is the only "already cancelled" 409 case. |
 | EP-53 | documented | A success callback after a failure callback still flips the intent to `succeeded` and replaces the stored payload. The success is the authoritative provider outcome, and the intent keeps no separate audit trail of the earlier failure; `callback_payload` is sanitized and only the last provider result is stored. |
+
+## Round 2 - reviewer finding EP-60
+
+The independent reviewer found that a success-shaped callback with **bogus**
+provider IDs (`ws_CO_BOGUS`, `m_BOGUS`) for an intent that had none still
+persisted those IDs when `confirm()` rejected the callback (503). The genuine
+callback with the real IDs was then rejected with 400 forever and reconcile
+kept querying the bogus ID.
+
+Fix: callback IDs are adopted on the intent **in memory only** until
+`confirm()` returns True. The rejected and uncertain-confirmation branches,
+the failure-callback branch and the provider-disabled branch now store the
+sanitized payload without touching `checkout_request_id`/`merchant_request_id`.
+The success branch adopts them immediately before `record_successful_payment`.
+Reconcile still recovers a genuine unconfirmed callback by deriving the IDs
+from its stored payload. Regression tests: `confirm()` returns False and
+`confirm()` raises uncertain, each followed by a genuine callback that
+succeeds.
 
 ## Semantics chosen
 
@@ -62,7 +80,7 @@ constraint will fail to apply if a production database already holds duplicate
 
 ## Tests added / updated
 
-`payment/tests.py` (36 -> 55 tests):
+`payment/tests.py` (36 -> 57 tests):
 
 - intent create: non-object replay body 400 (EI-01); unexpected gateway
   exception and `None` result are controlled 503 and release the offer
@@ -75,9 +93,10 @@ constraint will fail to apply if a production database already holds duplicate
   retry late success (EP-36 expiry variant)
 - callback: no-ID intent completed from the callback payload (EP-60);
   no-ID intent recovered by the reconcile command after an unconfirmed
-  callback (EP-60); shared receipt is reviewed, not a second payment (EP-74);
-  non-UUID token JSON 404 (EP-41); succeeded intent accepts a malformed retry
-  (EP-54)
+  callback (EP-60); rejected and uncertain callback IDs are not persisted on a
+  no-ID intent, and a following genuine callback succeeds (EP-60 round 2);
+  shared receipt is reviewed, not a second payment (EP-74); non-UUID token
+  JSON 404 (EP-41); succeeded intent accepts a malformed retry (EP-54)
 - ledger: `Payment`/`Transaction` update refusal (EP-71/EP-72); duplicate
   `(payment, transaction_type)` raises `IntegrityError` (EP-75)
 - reconcile: negative `--limit` raises `CommandError` (EP-88)
@@ -94,10 +113,10 @@ $ SECRET_KEY=dev-only DEBUG=True .../python manage.py makemigrations --check --d
 No changes detected
 
 $ SECRET_KEY=dev-only DEBUG=True .../python manage.py test payment
-Ran 55 tests ... OK
+Ran 57 tests ... OK
 
 $ SECRET_KEY=dev-only DEBUG=True .../python manage.py test
-Ran 141 tests ... OK
+Ran 143 tests ... OK
 
 $ ruff check .
 All checks passed!

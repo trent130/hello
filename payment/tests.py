@@ -581,6 +581,12 @@ class PaymentApiTest(TestCase):
         payload["Body"]["stkCallback"]["MerchantRequestID"] = intent.merchant_request_id
         return payload
 
+    def _callback_with_ids(self, checkout, merchant, receipt="ABC123"):
+        payload = callback_payload(receipt=receipt)
+        payload["Body"]["stkCallback"]["CheckoutRequestID"] = checkout
+        payload["Body"]["stkCallback"]["MerchantRequestID"] = merchant
+        return payload
+
     def test_idempotency_replay_with_non_object_body_is_a_400(self):
         self._intent(idempotency_key="intent-replay-body", status="failed")
         self.client.force_authenticate(self.user)
@@ -918,6 +924,79 @@ class PaymentApiTest(TestCase):
         self.assertEqual(Payment.objects.filter(payment_intent=intent).count(), 1)
 
     @override_settings(PAYMENT_PROVIDER="mpesa")
+    @patch("payment.services.MpesaPaymentGateway.confirm")
+    def test_rejected_callback_ids_do_not_poison_an_intent_without_ids(self, confirm):
+        confirm.side_effect = [False, True]
+        intent = self._intent(
+            checkout_request_id="",
+            merchant_request_id="",
+            idempotency_key="intent-no-ids-bogus",
+        )
+
+        bogus = self.client.post(
+            f"/payment/callback/mpesa/{intent.callback_token}/",
+            self._callback_with_ids("ws_CO_BOGUS", "m_BOGUS"),
+            format="json",
+        )
+
+        self.assertEqual(bogus.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        intent.refresh_from_db()
+        self.assertEqual(intent.checkout_request_id, "")
+        self.assertEqual(intent.merchant_request_id, "")
+        self.assertFalse(Payment.objects.filter(payment_intent=intent).exists())
+
+        genuine = self.client.post(
+            f"/payment/callback/mpesa/{intent.callback_token}/",
+            self._callback_with_ids("ws_CO_REAL", "m_REAL", receipt="GENUINE1"),
+            format="json",
+        )
+
+        self.assertEqual(genuine.status_code, status.HTTP_200_OK)
+        intent.refresh_from_db()
+        self.assertEqual(intent.status, "succeeded")
+        self.assertEqual(intent.checkout_request_id, "ws_CO_REAL")
+        self.assertEqual(intent.merchant_request_id, "m_REAL")
+        self.assertEqual(intent.provider_reference, "GENUINE1")
+        self.assertEqual(Payment.objects.filter(payment_intent=intent).count(), 1)
+
+    @override_settings(PAYMENT_PROVIDER="mpesa")
+    @patch("payment.services.MpesaPaymentGateway.confirm")
+    def test_uncertain_confirmation_ids_do_not_poison_an_intent_without_ids(self, confirm):
+        confirm.side_effect = [
+            PaymentGatewayError("confirmation timeout", uncertain=True),
+            True,
+        ]
+        intent = self._intent(
+            checkout_request_id="",
+            merchant_request_id="",
+            idempotency_key="intent-no-ids-uncertain",
+        )
+
+        uncertain = self.client.post(
+            f"/payment/callback/mpesa/{intent.callback_token}/",
+            self._callback_with_ids("ws_CO_BOGUS", "m_BOGUS"),
+            format="json",
+        )
+
+        self.assertEqual(uncertain.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        intent.refresh_from_db()
+        self.assertEqual(intent.checkout_request_id, "")
+        self.assertEqual(intent.merchant_request_id, "")
+        self.assertFalse(Payment.objects.filter(payment_intent=intent).exists())
+
+        genuine = self.client.post(
+            f"/payment/callback/mpesa/{intent.callback_token}/",
+            self._callback_with_ids("ws_CO_REAL", "m_REAL", receipt="GENUINE2"),
+            format="json",
+        )
+
+        self.assertEqual(genuine.status_code, status.HTTP_200_OK)
+        intent.refresh_from_db()
+        self.assertEqual(intent.status, "succeeded")
+        self.assertEqual(intent.checkout_request_id, "ws_CO_REAL")
+        self.assertEqual(Payment.objects.filter(payment_intent=intent).count(), 1)
+
+    @override_settings(PAYMENT_PROVIDER="mpesa")
     @patch("payment.services.MpesaPaymentGateway.confirm", return_value=False)
     def test_uncertain_start_intent_is_recoverable_by_reconcile(self, confirm):
         intent = self._intent(
@@ -935,8 +1014,9 @@ class PaymentApiTest(TestCase):
         self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
         intent.refresh_from_db()
         self.assertEqual(intent.status, "processing")
-        self.assertEqual(intent.checkout_request_id, "ws_CO_123")
-        self.assertTrue(intent.callback_payload)
+        # Unconfirmed callback IDs stay in the payload, never on the intent.
+        self.assertEqual(intent.checkout_request_id, "")
+        self.assertEqual(intent.callback_payload["CheckoutRequestID"], "ws_CO_123")
         self.assertFalse(Payment.objects.filter(payment_intent=intent).exists())
 
         with patch(

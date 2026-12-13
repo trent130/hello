@@ -454,8 +454,9 @@ def mpesa_callback(request, token):
         return JsonResponse(
             {"ResultCode": 1, "ResultDesc": "Callback did not match payment intent"}, status=400
         )
-    # An intent from an uncertain start has no IDs; adopt the provider's so
-    # confirm() and the reconcile command can work on it (EP-60).
+    # An intent from an uncertain start has no IDs; adopt the provider's in
+    # memory so confirm() can query them. They are persisted only after the
+    # payment is confirmed (EP-60).
     _store_callback_provider_ids(intent, callback)
 
     callback_payload = _sanitized_callback_payload(callback, metadata)
@@ -463,20 +464,13 @@ def mpesa_callback(request, token):
     if result_code != "0":
         with transaction.atomic():
             locked = PaymentIntent.objects.select_for_update().get(pk=intent.pk)
-            provider_id_fields = _store_callback_provider_ids(locked, callback)
             already_successful = str((locked.callback_payload or {}).get("ResultCode")) == "0"
             if locked.status in {"pending", "processing"} and not already_successful:
                 locked.status = "failed"
                 locked.failure_reason = str(callback.get("ResultDesc", "Payment failed"))[:255]
                 locked.callback_payload = callback_payload
                 locked.save(
-                    update_fields=[
-                        "status",
-                        "failure_reason",
-                        "callback_payload",
-                        *provider_id_fields,
-                        "updated_at",
-                    ]
+                    update_fields=["status", "failure_reason", "callback_payload", "updated_at"]
                 )
         return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
 
@@ -487,19 +481,13 @@ def mpesa_callback(request, token):
         logger.error("Received a successful M-Pesa callback while payments are disabled")
         with transaction.atomic():
             locked = PaymentIntent.objects.select_for_update().get(pk=intent.pk)
-            provider_id_fields = _store_callback_provider_ids(locked, callback)
+            # Provider IDs stay in the stored payload only: reconcile derives
+            # them again once it can confirm the payment (EP-60).
             locked.callback_payload = callback_payload
             locked.failure_reason = (
                 "Payment provider disabled; callback recorded for reconciliation."
             )
-            locked.save(
-                update_fields=[
-                    "callback_payload",
-                    "failure_reason",
-                    *provider_id_fields,
-                    "updated_at",
-                ]
-            )
+            locked.save(update_fields=["callback_payload", "failure_reason", "updated_at"])
         return JsonResponse(
             {"ResultCode": 1, "ResultDesc": "Payment provider is disabled"}, status=503
         )
@@ -512,17 +500,11 @@ def mpesa_callback(request, token):
         logger.warning("M-Pesa confirmation uncertain for payment intent %s: %s", intent.pk, exc)
         with transaction.atomic():
             locked = PaymentIntent.objects.select_for_update().get(pk=intent.pk)
-            provider_id_fields = _store_callback_provider_ids(locked, callback)
+            # Do not adopt the callback's IDs on an unconfirmed payment:
+            # reconcile re-derives them from the stored payload (EP-60).
             locked.callback_payload = callback_payload
             locked.failure_reason = "Payment confirmation is pending."
-            locked.save(
-                update_fields=[
-                    "callback_payload",
-                    "failure_reason",
-                    *provider_id_fields,
-                    "updated_at",
-                ]
-            )
+            locked.save(update_fields=["callback_payload", "failure_reason", "updated_at"])
         return JsonResponse(
             {"ResultCode": 1, "ResultDesc": "Payment confirmation is pending"}, status=503
         )
@@ -538,22 +520,18 @@ def mpesa_callback(request, token):
             return JsonResponse(
                 {"ResultCode": 1, "ResultDesc": "Callback did not match payment intent"}, status=400
             )
-        provider_id_fields = _store_callback_provider_ids(locked, callback)
         locked.callback_payload = callback_payload
         if not confirmed:
             logger.warning("M-Pesa confirmation rejected callback for payment intent %s", locked.pk)
+            # Keep the intent's original (possibly empty) provider IDs: a
+            # rejected callback must not poison the genuine one (EP-60).
             locked.failure_reason = "M-Pesa did not confirm the payment."
-            locked.save(
-                update_fields=[
-                    "callback_payload",
-                    "failure_reason",
-                    *provider_id_fields,
-                    "updated_at",
-                ]
-            )
+            locked.save(update_fields=["callback_payload", "failure_reason", "updated_at"])
             return JsonResponse(
                 {"ResultCode": 1, "ResultDesc": "Payment is not confirmed"}, status=503
             )
+        # Confirmed: now it is safe to adopt the callback's provider IDs.
+        _store_callback_provider_ids(locked, callback)
         payment = record_successful_payment(locked, metadata)
         if payment is None:
             logger.error(
