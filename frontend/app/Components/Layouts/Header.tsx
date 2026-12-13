@@ -73,7 +73,7 @@ export default function Header() {
         ))}
       </ul>
 
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         {loading ? (
           <Skeleton className="h-9 w-40" />
         ) : displayName ? (
@@ -92,7 +92,7 @@ export default function Header() {
           </>
         ) : (
           <>
-            <Button variant="ghost" size="sm" asChild>
+            <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
               <Link href="/register">Create account</Link>
             </Button>
             <Button size="sm" asChild>

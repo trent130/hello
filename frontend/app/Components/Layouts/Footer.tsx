@@ -36,8 +36,8 @@ export default function Footer() {
   return (
     <footer className="border-t border-border bg-surface">
       <div className="mx-auto w-full max-w-content px-4 py-12">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-6">
-          <div className="md:col-span-2">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="sm:col-span-2 lg:col-span-2">
             <p className="font-display text-lg font-bold text-foreground">Nyumba</p>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
               Nyumba helps people across Kenya find trusted homes and spaces, and helps
@@ -78,22 +78,22 @@ export default function Footer() {
             </div>
           ))}
 
-          <div>
+          <div className="min-w-0">
             <h2 className="mb-4 font-mono text-2xs uppercase tracking-stamp text-subtle">
               Contact
             </h2>
             <ul className="space-y-2 text-sm">
-              <li className="flex items-center gap-2">
-                <Phone aria-hidden="true" size={16} className="text-subtle" />
-                <a href="tel:+254700000000" className="text-muted-foreground hover:text-foreground">
+              <li className="flex min-w-0 items-center gap-2">
+                <Phone aria-hidden="true" size={16} className="shrink-0 text-subtle" />
+                <a href="tel:+254700000000" className="min-w-0 break-words text-muted-foreground hover:text-foreground">
                   +254 700 000 000
                 </a>
               </li>
-              <li className="flex items-center gap-2">
-                <Mail aria-hidden="true" size={16} className="text-subtle" />
+              <li className="flex min-w-0 items-center gap-2">
+                <Mail aria-hidden="true" size={16} className="shrink-0 text-subtle" />
                 <a
                   href="mailto:support@nyumba.co.ke"
-                  className="text-muted-foreground hover:text-foreground"
+                  className="min-w-0 break-words text-muted-foreground hover:text-foreground"
                 >
                   support@nyumba.co.ke
                 </a>
