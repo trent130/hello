@@ -173,19 +173,19 @@ export default function OffersPage() {
             {offers.map((offer) => {
               const intent = paymentIntents[offer.id];
               return (
-                <article key={offer.id} className="rounded-sheet border border-border bg-surface p-6 shadow-card">
+                <article key={offer.id} className="min-w-0 rounded-sheet border border-border bg-surface p-6 shadow-card">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <Link href={`/properties/${encodeURIComponent(offer.property_slug)}`} className="rounded-control font-display text-lg font-semibold text-foreground hover:text-brand">{offer.property_slug}</Link>
+                    <div className="min-w-0">
+                      <Link href={`/properties/${encodeURIComponent(offer.property_slug)}`} className="break-words rounded-control font-display text-lg font-semibold text-foreground hover:text-brand">{offer.property_slug}</Link>
                       <p className="mt-1 text-sm capitalize text-muted-foreground">{offer.offer_type} &mdash; {offer.currency} {Number(offer.amount).toLocaleString()}</p>
                     </div>
-                    <Badge variant={offerStatusVariants[offer.status]} className="capitalize">{offer.status}</Badge>
+                    <Badge variant={offerStatusVariants[offer.status]} className="shrink-0 capitalize">{offer.status}</Badge>
                   </div>
-                  {offer.message && <p className="mt-4 whitespace-pre-wrap text-foreground">{offer.message}</p>}
+                  {offer.message && <p className="mt-4 whitespace-pre-wrap break-words text-foreground">{offer.message}</p>}
                   {offer.provider_response && (
-                    <div className="mt-4 rounded-control border-l-2 border-brand bg-brand-soft p-4 text-sm text-foreground">
+                    <div className="mt-4 min-w-0 rounded-control border-l-2 border-brand bg-brand-soft p-4 text-sm text-foreground">
                       <p className="font-semibold">Provider response</p>
-                      <p className="mt-1 whitespace-pre-wrap">{offer.provider_response}</p>
+                      <p className="mt-1 whitespace-pre-wrap break-words">{offer.provider_response}</p>
                     </div>
                   )}
                   {offer.expires_at && <p className="mt-4 font-mono text-2xs uppercase tracking-stamp text-subtle">Expires {new Date(offer.expires_at).toLocaleString()}</p>}

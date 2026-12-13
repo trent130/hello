@@ -25,7 +25,8 @@
   /* Ink */
   --foreground: #141917;
   --muted-foreground: #55615b;
-  --subtle-foreground: #86928c;
+  /* Kept >= 4.5:1 on surface, background and surface-muted (WCAG AA). */
+  --subtle-foreground: #59655f;
 
   /* Brand - the registry stamp */
   --brand: #b03a1c;
@@ -61,7 +62,7 @@
 
     --foreground: #edf1ee;
     --muted-foreground: #a3ada8;
-    --subtle-foreground: #7c8681;
+    --subtle-foreground: #98a29d;
 
     --brand: #e2704a;
     --brand-strong: #ef8663;

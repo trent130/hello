@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -180,15 +181,18 @@ export default function PropertyPage() {
   const [property, setProperty] = useState<PropertyRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [saved, setSaved] = useState(false);
   const [savingFavorite, setSavingFavorite] = useState(false);
 
   useEffect(() => {
+    setLoading(true);
+    setError(null);
     apiClient.get<PropertyRecord>(`/api/v1/listings/${encodeURIComponent(params.slug)}/`, { authenticated: false })
       .then(setProperty)
       .catch((requestError) => setError(requestError instanceof ApiError ? requestError.message : "Property could not be loaded."))
       .finally(() => setLoading(false));
-  }, [params.slug]);
+  }, [params.slug, reloadKey]);
 
   useEffect(() => {
     if (!user || !property) return;
@@ -216,7 +220,34 @@ export default function PropertyPage() {
   }
 
   if (loading) return <main className="min-h-screen bg-background px-6 pb-16 pt-10"><div className="mx-auto max-w-content"><Skeleton className="h-[30rem] rounded-sheet" /></div></main>;
-  if (error || !property) return <main className="min-h-screen bg-background px-6 pb-16 pt-10"><div className="mx-auto max-w-2xl"><Alert variant="destructive">{error ?? "Property not found."}</Alert></div></main>;
+  if (error || !property) {
+    const notFound = /not found/i.test(error ?? "");
+    return (
+      <main className="min-h-screen bg-background px-4 pb-16 pt-10 sm:px-6">
+        <div className="mx-auto max-w-2xl">
+          <div className="mb-6 border-b border-border pb-4">
+            <Button variant="ghost" asChild className="-ml-3">
+              <Link href="/properties">
+                <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+                Back to properties
+              </Link>
+            </Button>
+          </div>
+          <h1 className="font-display text-2xl font-bold text-foreground sm:text-3xl">
+            {notFound ? "Property not found" : "Property could not be loaded"}
+          </h1>
+          <Alert variant="destructive" className="mt-4">
+            {notFound
+              ? "This property does not exist or is no longer listed."
+              : error ?? "Property could not be loaded."}
+          </Alert>
+          <Button variant="outline" className="mt-5" onClick={() => setReloadKey((key) => key + 1)}>
+            Try again
+          </Button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-background px-4 pb-16 pt-8 sm:px-6">

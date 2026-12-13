@@ -68,7 +68,7 @@ export default function PropertyCard({ property }: PropertyCardProps) {
 
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-baseline justify-between gap-3">
-          <h3 className="font-display text-lg font-semibold leading-snug text-foreground group-hover:text-brand">
+          <h3 className="min-w-0 break-words font-display text-lg font-semibold leading-snug text-foreground group-hover:text-brand">
             {property.title}
           </h3>
           <span className="shrink-0 whitespace-nowrap font-mono text-sm font-semibold text-brand">

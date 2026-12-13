@@ -40,6 +40,33 @@ const emptySearch: SearchState = {
   ordering: "-listed_at",
 };
 
+const errorFieldLabels: Record<string, string> = {
+  page: "Page",
+  min_price: "Minimum price",
+  max_price: "Maximum price",
+  min_bedrooms: "Bedrooms",
+  max_bedrooms: "Bedrooms",
+  ordering: "Sort",
+  search: "Search",
+  listing_type: "Purpose",
+  property_type: "Property type",
+  city: "City",
+};
+
+/** Turns a raw DRF error into one readable sentence with a single period. */
+function formatListError(message: string): string {
+  const cleaned = message
+    .trim()
+    .replace(/\.+$/, "")
+    .replace(/\b\d+(?:\.\d+)?e\+\d+\b/gi, "the allowed maximum");
+  if (!cleaned) return "Properties could not be loaded.";
+  const fieldError = /^([a-z_]+):\s*(.+)$/.exec(cleaned);
+  const sentence = fieldError
+    ? `${errorFieldLabels[fieldError[1]] ?? fieldError[1].replace(/_/g, " ")}: ${fieldError[2]}`
+    : cleaned;
+  return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`;
+}
+
 function PropertiesContent() {
   const router = useRouter();
   const pathname = usePathname();
@@ -49,6 +76,7 @@ function PropertiesContent() {
   const [data, setData] = useState<PaginatedResponse<PropertyRecord> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const resultsRef = useRef<HTMLDivElement | null>(null);
 
   const currentPage = useMemo(() => searchParams.get("page") ?? "1", [searchParams]);
@@ -105,7 +133,7 @@ function PropertiesContent() {
       });
 
     return () => controller.abort();
-  }, [queryString, searchParams]);
+  }, [queryString, searchParams, reloadKey]);
 
   function applyFilters(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -263,7 +291,20 @@ function PropertiesContent() {
             <Skeleton className="h-80 rounded-sheet" />
           </div>
         ) : error ? (
-          <Alert variant="destructive">{error}. Try adjusting your search.</Alert>
+          <Alert variant="destructive">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p>{formatListError(error)}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="self-start sm:self-auto"
+                onClick={() => setReloadKey((key) => key + 1)}
+              >
+                Try again
+              </Button>
+            </div>
+          </Alert>
         ) : data?.results.length ? (
           <>
             <div
