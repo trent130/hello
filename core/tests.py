@@ -14,7 +14,13 @@ class HealthEndpointTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok", "database": "ok"})
 
-    def test_health_only_accepts_get_requests(self):
+    def test_health_accepts_head_requests(self):
+        response = self.client.head("/health/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"")
+
+    def test_health_rejects_post_requests(self):
         response = self.client.post("/health/", {})
 
         self.assertEqual(response.status_code, 405)
