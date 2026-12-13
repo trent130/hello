@@ -103,3 +103,27 @@ overflows horizontally at 320/375/768/1440; long unbroken content wraps.
   Documented rather than papered over.
 - EI-05 slashless POST is framework behavior; documented with a recommended
   follow-up.
+
+## Outcome
+
+All four workstreams passed the fix-review loop (auth and payment needed a
+second round) and were merged:
+
+| Workstream | Verdict | Merge |
+| --- | --- | --- |
+| `fix/edge-listing` | PASS (round 1) | `16ccd3c` |
+| `fix/edge-auth` | PASS (round 2: Bearer denylist gap, session revocation, throttle split) | `c443614` |
+| `fix/edge-payment` | PASS (round 2: rejected callbacks no longer poison provider IDs) | `897cd57` |
+| `fix/edge-frontend` | PASS (round 1) | `8caded2` |
+
+Integrated verification after the merges: backend `check`, migration drift,
+ruff, OpenAPI schema and **181 tests OK at 85% coverage** (ratchet 80);
+frontend typecheck, lint, **29 unit tests and 15/15 Playwright** (clean `.next`,
+no dev server). The OpenAPI schema and generated client types were regenerated.
+
+Residuals (documented, non-blocking): the `?city=` search crash was closed
+after the merge (all `icontains` filters are now length-bounded); providers can
+move a `sold` listing back to `available` (product decision); cache-flushed
+access-token denylists, inactive-user cookie handling, password-reset timing,
+legacy case-variant emails, and the EF-05/1440px/contrast e2e coverage gap
+remain as noted in the individual reports.
