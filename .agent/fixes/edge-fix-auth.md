@@ -12,7 +12,7 @@
 
 | ID | What changed |
 | --- | --- |
-| **EA-01** (Low) | Logout now revokes the access token as well as blacklisting the refresh token: `denylist_access_token()` stores the token's `jti` in the cache until its own `exp`, and `CookieJWTAuthentication` treats a denylisted token as unauthenticated. `user/authentication.py`, `user/views.py` (`logout_view`). |
+| **EA-01** (Low) | Logout now revokes the access token as well as blacklisting the refresh token: `denylist_access_token()` stores the token's `jti` in the cache until its own `exp`, and `CookieJWTAuthentication` rejects a denylisted token on both transports - cookie (treated as anonymous) and `Authorization: Bearer` (401, see Round 2). `user/authentication.py`, `user/views.py` (`logout_view`). |
 | **EA-02** (Low) | `CookieJWTAuthentication` catches `InvalidToken` for the access cookie and returns `None` (anonymous) instead of failing the request. Login, refresh, register, logout and public reads proceed with a stale/corrupt/expired cookie; protected views still return 401 through their permissions. CSRF is now checked after the cookie validates (an invalid cookie carries no authority; the unauthenticated views check CSRF themselves). |
 | **EA-03** (Low) | `CustomUserManager.normalize_email` lowercases the whole address (not just the domain), and registration rejects a case variant of an existing email through a field-keyed `email` error. Login looks the stored spelling up with `email__iexact` before `authenticate()`, so legacy mixed-case rows still log in and the unknown-email dummy-hash timing is preserved. |
 | **EA-04** (Medium) | Password reset and change password, end to end (backend): `POST /user/api/v1/auth/password/reset/` (always 200, identical body for known/unknown/inactive email, mail only for an active user with a usable password, throttled `password_reset` 5/hour), `POST /user/api/v1/auth/password/reset/confirm/` (Django `default_token_generator`, `uid` + `token` + `new_password`; the token dies on first use because the password hash changes, and after `PASSWORD_RESET_TIMEOUT`), `POST /user/api/v1/auth/password/change/` (authenticated, requires `current_password`, reuses `AUTH_PASSWORD_VALIDATORS`). The e-mail goes through the configured `EMAIL_BACKEND` and links to `FRONTEND_URL/reset-password?uid=...&token=...`; a backend failure is logged, never surfaced (no existence oracle). New settings: `FRONTEND_URL`, `PASSWORD_RESET_TIMEOUT` (default 3600 s) in `main/settings.py` and `.env.example`. |
@@ -36,6 +36,16 @@
   regenerated schema (`make schema`). `docs/**` is outside this workstream's
   file scope, so the docs workstream must regenerate it before `make verify`.
 
+## Round 2 (reviewer FAIL on F-1)
+
+| Item | What changed |
+| --- | --- |
+| **F-1** (blocking, EA-01 incomplete) | The Bearer-header path now consults the same jti denylist. `CookieJWTAuthentication.authenticate` validates the header token, and a denylisted jti raises `AuthenticationFailed` (401). It fails closed on purpose: returning `None` would let the plain `JWTAuthentication` class later in `DEFAULT_AUTHENTICATION_CLASSES` accept the same revoked token. Bearer access tokens that are not revoked keep working (documented contract in `docs/api.md`). |
+| Session revocation after reset/change | `revoke_refresh_tokens(user)` blacklists every `OutstandingToken` refresh token for the user after a successful password reset or change, so all existing sessions lose their refresh (the refresh cookie then 401s). Access tokens are stateless and not tracked, so a stolen access token stays valid for at most its 5-minute lifetime - an accepted limitation of the access denylist design (only logout knows the raw token). |
+| `password_reset` throttle sharing | The confirm endpoint now uses its own `password_reset_confirm` scope (10/hour) in `main/settings.py`; sending reset e-mails no longer consumes the confirm budget and vice versa. |
+
+Round-2 regression tests added: Bearer token works before logout and is 401 after logout (cookie test kept), reset and change each invalidate a pre-existing refresh cookie, and a confirm still succeeds after the reset-request throttle is exhausted.
+
 ## Verification
 
 Run in the worktree with the shared venv and `SECRET_KEY=dev-only DEBUG=True`:
@@ -44,8 +54,8 @@ Run in the worktree with the shared venv and `SECRET_KEY=dev-only DEBUG=True`:
 | --- | --- |
 | `manage.py check` | System check identified no issues |
 | `manage.py makemigrations --check --dry-run` | No changes detected (no model fields changed) |
-| `manage.py test user` | 46 tests OK (22 pre-existing + 24 new) |
-| `manage.py test` (full suite) | 146 tests OK |
+| `manage.py test user` | 51 tests OK (22 pre-existing + 29 new across both rounds) |
+| `manage.py test` (full suite) | 151 tests OK |
 | `ruff check user main/settings.py` | All checks passed |
 | `ruff format --check user main/settings.py` | 11 files already formatted |
 

@@ -171,6 +171,7 @@ REST_FRAMEWORK = {
         "marketplace_write": "30/minute",
         "provider_application": "3/day",
         "password_reset": "5/hour",
+        "password_reset_confirm": "10/hour",
     },
 }
 

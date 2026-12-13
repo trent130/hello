@@ -398,6 +398,23 @@ class AccessTokenRevocationTest(TestCase):
         replay = self.client.get("/user/api/v1/auth/me/")
         self.assertEqual(replay.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_bearer_access_token_still_works_before_logout(self):
+        self.assertEqual(login(self.client, "revoke@example.com", "password123").status_code, 200)
+        access = self.client.cookies[settings.AUTH_ACCESS_COOKIE].value
+
+        response = self.client.get("/user/api/v1/auth/me/", HTTP_AUTHORIZATION=f"Bearer {access}")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_access_token_is_rejected_as_a_bearer_header_after_logout(self):
+        self.assertEqual(login(self.client, "revoke@example.com", "password123").status_code, 200)
+        access = self.client.cookies[settings.AUTH_ACCESS_COOKIE].value
+
+        self.client.post("/user/logout/", HTTP_X_CSRFTOKEN=csrf_token(self.client))
+        replay = self.client.get("/user/api/v1/auth/me/", HTTP_AUTHORIZATION=f"Bearer {access}")
+
+        self.assertEqual(replay.status_code, status.HTTP_401_UNAUTHORIZED)
+
 
 class StaleAccessCookieTest(TestCase):
     """EA-02: a bad access cookie must not lock the client out."""
@@ -709,3 +726,44 @@ class PasswordResetApiTest(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("New-Passw0rd!23"))
+
+    def test_reset_revokes_existing_refresh_tokens(self):
+        self.assertEqual(
+            login(self.client, "reset@example.com", "Old-Passw0rd!23").status_code, 200
+        )
+        refresh = self.client.cookies[settings.AUTH_REFRESH_COOKIE].value
+        self.request_reset("reset@example.com")
+        uid, token = self.extract_credentials()
+        self.confirm_reset(uid, token, "New-Passw0rd!23")
+
+        self.client.cookies[settings.AUTH_REFRESH_COOKIE] = refresh
+        response = self.client.post(
+            "/user/api/v1/auth/refresh/", HTTP_X_CSRFTOKEN=csrf_token(self.client)
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_change_password_revokes_existing_refresh_tokens(self):
+        self.assertEqual(
+            login(self.client, "reset@example.com", "Old-Passw0rd!23").status_code, 200
+        )
+        refresh = self.client.cookies[settings.AUTH_REFRESH_COOKIE].value
+        self.change_password("Old-Passw0rd!23", "New-Passw0rd!23")
+
+        self.client.cookies[settings.AUTH_REFRESH_COOKIE] = refresh
+        response = self.client.post(
+            "/user/api/v1/auth/refresh/", HTTP_X_CSRFTOKEN=csrf_token(self.client)
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_confirm_has_its_own_throttle_bucket(self):
+        for _ in range(5):
+            self.request_reset("reset@example.com")
+        blocked = self.request_reset("reset@example.com")
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        uid, token = self.extract_credentials()
+
+        response = self.confirm_reset(uid, token, "New-Passw0rd!23")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)

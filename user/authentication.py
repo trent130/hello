@@ -6,7 +6,7 @@ from django.middleware.csrf import CsrfViewMiddleware
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import AccessToken
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework.permissions import SAFE_METHODS
 
 ACCESS_DENYLIST_CACHE_PREFIX = "auth:access-denylist:"
@@ -27,13 +27,34 @@ def is_access_token_denylisted(token):
     return bool(cache.get(f"{ACCESS_DENYLIST_CACHE_PREFIX}{token['jti']}"))
 
 
+def revoke_refresh_tokens(user):
+    """Blacklist every outstanding refresh token for ``user`` (all sessions).
+
+    Access tokens are stateless and not tracked, so they stay valid until
+    their short lifetime expires; refresh tokens are what keep a session alive.
+    """
+    from rest_framework_simplejwt.token_blacklist.models import (
+        BlacklistedToken,
+        OutstandingToken,
+    )
+
+    for token in OutstandingToken.objects.filter(user=user):
+        BlacklistedToken.objects.get_or_create(token=token)
+
+
 class CookieJWTAuthentication(JWTAuthentication):
     """Accept the standard Bearer token and the browser auth cookie."""
 
     def authenticate(self, request):
         header = self.get_header(request)
         if header is not None:
-            return super().authenticate(request)
+            result = super().authenticate(request)
+            if result is not None and is_access_token_denylisted(result[1]):
+                # An explicit credential must fail closed: returning None
+                # would let the plain JWTAuthentication class in the chain
+                # accept the same revoked token.
+                raise AuthenticationFailed("Token has been revoked.")
+            return result
 
         raw_token = request.COOKIES.get(settings.AUTH_ACCESS_COOKIE)
         if not raw_token:

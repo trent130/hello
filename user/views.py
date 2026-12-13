@@ -20,7 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
-from .authentication import denylist_access_token, enforce_csrf
+from .authentication import denylist_access_token, enforce_csrf, revoke_refresh_tokens
 from .models import CustomUser, ProviderApplication
 from .serializers import (
     CustomUserSerializer,
@@ -312,7 +312,7 @@ class PasswordResetRequestView(generics.GenericAPIView):
 class PasswordResetConfirmView(generics.GenericAPIView):
     serializer_class = PasswordResetConfirmSerializer
     permission_classes = [permissions.AllowAny]
-    throttle_scope = "password_reset"
+    throttle_scope = "password_reset_confirm"
 
     @extend_schema(
         request=PasswordResetConfirmSerializer,
@@ -329,6 +329,7 @@ class PasswordResetConfirmView(generics.GenericAPIView):
         user = serializer.validated_data["user"]
         user.set_password(serializer.validated_data["new_password"])
         user.save(update_fields=["password"])
+        revoke_refresh_tokens(user)
         return Response({"detail": "Password has been reset."})
 
 
@@ -349,6 +350,7 @@ class PasswordChangeView(generics.GenericAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        revoke_refresh_tokens(request.user)
         return Response({"detail": "Password changed."})
 
 
