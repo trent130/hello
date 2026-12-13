@@ -3,7 +3,8 @@ from .models import Property
 
 
 class PropertyFilter(django_filters.FilterSet):
-  search = django_filters.CharFilter(field_name="title", lookup_expr="icontains")
+  # Bounded so a huge term cannot reach SQLite's LIKE-pattern limit (EI-04).
+  search = django_filters.CharFilter(field_name="title", lookup_expr="icontains", max_length=100)
   city = django_filters.CharFilter(field_name="city", lookup_expr="icontains")
   status = django_filters.CharFilter(field_name="status", lookup_expr="iexact")
   listing_type = django_filters.CharFilter(field_name="listing_type", lookup_expr="iexact")

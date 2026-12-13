@@ -121,6 +121,23 @@ class PropertySerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("The property price must be greater than zero.")
         return value
 
+    def validate_bedrooms(self, value):
+        if value > 100:
+            raise serializers.ValidationError("A listing can have at most 100 bedrooms.")
+        return value
+
+    def validate_bathrooms(self, value):
+        if value < 0 or value > 100:
+            raise serializers.ValidationError("Bathrooms must be between 0 and 100.")
+        return value
+
+    def validate_status(self, value):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if value == "sold" and not (user and user.is_staff):
+            raise serializers.ValidationError("Only staff can mark a listing as sold.")
+        return value
+
     def validate_currency(self, value):
         if len(value) != 3 or value != value.upper() or not value.isalpha():
             raise serializers.ValidationError("Currency must be a three-letter uppercase code.")
@@ -180,7 +197,13 @@ class PropertySerializer(serializers.ModelSerializer):
         return instance
 
 
+class PropertyModerationSerializer(serializers.Serializer):
+    moderation_status = serializers.ChoiceField(choices=Property.MODERATION_STATUS_CHOICES)
+
+
 class FCMDeviceSerializer(serializers.ModelSerializer):
+    MAX_REGISTRATION_ID_LENGTH = 1024
+
     user = serializers.PrimaryKeyRelatedField(read_only=True)
     # Uniqueness is handled by the view (idempotent per user, generic error otherwise).
     registration_id = serializers.CharField()
@@ -195,6 +218,14 @@ class FCMDeviceSerializer(serializers.ModelSerializer):
             "type",
             "date_created",
         ]
+
+    def validate_registration_id(self, value):
+        # The fcm_django column is a TextField; keep stored tokens bounded (EI-10).
+        if len(value) > self.MAX_REGISTRATION_ID_LENGTH:
+            raise serializers.ValidationError(
+                f"Ensure this field has no more than {self.MAX_REGISTRATION_ID_LENGTH} characters."
+            )
+        return value
 
 
 class NotificationSerializer(serializers.ModelSerializer):

@@ -1,10 +1,10 @@
 from django.db import connection
 from django.db.utils import DatabaseError
 from django.http import JsonResponse
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_safe
 
 
-@require_GET
+@require_safe
 def health(request):
     """Return a safe liveness/readiness response for reverse proxies."""
     try:

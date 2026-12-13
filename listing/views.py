@@ -8,6 +8,7 @@ from .serializers import (
     PropertyOfferStatusSerializer,
     NotificationMiniSerializer,
     FCMDeviceSerializer,
+    PropertyModerationSerializer,
     PropertySerializer,
 )
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -97,7 +98,10 @@ class PropertyDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_queryset(self):
         queryset = super().get_queryset()
         user = self.request.user
-        if user.is_authenticated and (user.is_staff or user.can_manage_listings):
+        if user.is_authenticated and user.is_staff:
+            # Moderators must be able to inspect listings pending review.
+            return queryset
+        if user.is_authenticated and user.can_manage_listings:
             return queryset.filter(
                 models.Q(moderation_status="published") | models.Q(created_by=user)
             )
@@ -141,13 +145,9 @@ class PropertyModerationView(generics.UpdateAPIView):
     )
     def update(self, request, *args, **kwargs):
         property_instance = self.get_object()
-        moderation_status = request.data.get("moderation_status")
-        valid_statuses = {choice[0] for choice in Property.MODERATION_STATUS_CHOICES}
-        if moderation_status not in valid_statuses:
-            return Response(
-                {"moderation_status": "Choose a valid moderation status."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        serializer = PropertyModerationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        moderation_status = serializer.validated_data["moderation_status"]
         property_instance.moderation_status = moderation_status
         property_instance.moderated_by = request.user
         property_instance.moderated_at = timezone.now()
