@@ -1031,7 +1031,8 @@ paths:
         Let the owner cancel an unresolved intent and release the offer.
 
         M-Pesa has no cancel API for an STK push, so this only closes the local
-        attempt. A genuine late callback is still recorded by ``mpesa_callback``.
+        attempt. A genuine late callback is still processed by ``mpesa_callback``
+        and is flagged for review instead of being recorded as a second payment.
       parameters:
       - in: path
         name: id
@@ -1386,6 +1387,91 @@ paths:
               schema:
                 $ref: '#/components/schemas/CustomUser'
           description: ''
+  /user/api/v1/auth/password/change/:
+    post:
+      operationId: user_api_v1_auth_password_change_create
+      tags:
+      - user
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordChangeResponse'
+          description: ''
+  /user/api/v1/auth/password/reset/:
+    post:
+      operationId: user_api_v1_auth_password_reset_create
+      description: 'Always answers 200: the response must not reveal whether the email
+        exists.'
+      tags:
+      - user
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetRequestResponse'
+          description: ''
+  /user/api/v1/auth/password/reset/confirm/:
+    post:
+      operationId: user_api_v1_auth_password_reset_confirm_create
+      tags:
+      - user
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetConfirmResponse'
+          description: ''
   /user/api/v1/auth/refresh/:
     post:
       operationId: user_api_v1_auth_refresh_create
@@ -1682,6 +1768,7 @@ components:
           type: string
           writeOnly: true
           minLength: 1
+          maxLength: 128
       required:
       - email
       - first_name
@@ -2225,6 +2312,69 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Transaction'
+    PasswordChangeRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - current_password
+      - new_password
+    PasswordChangeResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    PasswordResetConfirmRequest:
+      type: object
+      properties:
+        uid:
+          type: string
+          minLength: 1
+        token:
+          type: string
+          minLength: 1
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - new_password
+      - token
+      - uid
+    PasswordResetConfirmResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    PasswordResetRequestRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+      required:
+      - email
+    PasswordResetRequestResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
     PatchedInquiryStatusRequest:
       type: object
       properties:
@@ -2975,7 +3125,9 @@ components:
         status:
           $ref: '#/components/schemas/TransactionStatusEnum'
         transaction_type:
-          $ref: '#/components/schemas/TransactionTypeEnum'
+          allOf:
+          - $ref: '#/components/schemas/TransactionTypeEnum'
+          default: ''
         payment:
           type: integer
           readOnly: true

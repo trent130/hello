@@ -390,7 +390,8 @@ export interface paths {
          * @description Let the owner cancel an unresolved intent and release the offer.
          *
          *     M-Pesa has no cancel API for an STK push, so this only closes the local
-         *     attempt. A genuine late callback is still recorded by ``mpesa_callback``.
+         *     attempt. A genuine late callback is still processed by ``mpesa_callback``
+         *     and is flagged for review instead of being recorded as a second payment.
          */
         post: operations["payment_intents_cancel_create"];
         delete?: never;
@@ -505,6 +506,55 @@ export interface paths {
         get: operations["user_api_v1_auth_me_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/user/api/v1/auth/password/change/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["user_api_v1_auth_password_change_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/user/api/v1/auth/password/reset/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Always answers 200: the response must not reveal whether the email exists. */
+        post: operations["user_api_v1_auth_password_reset_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/user/api/v1/auth/password/reset/confirm/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["user_api_v1_auth_password_reset_confirm_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -926,6 +976,28 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Transaction"][];
         };
+        PasswordChangeRequest: {
+            current_password: string;
+            new_password: string;
+        };
+        PasswordChangeResponse: {
+            detail: string;
+        };
+        PasswordResetConfirmRequest: {
+            uid: string;
+            token: string;
+            new_password: string;
+        };
+        PasswordResetConfirmResponse: {
+            detail: string;
+        };
+        PasswordResetRequestRequest: {
+            /** Format: email */
+            email: string;
+        };
+        PasswordResetRequestResponse: {
+            detail: string;
+        };
         PatchedInquiryStatusRequest: {
             status?: components["schemas"]["InquiryStatusEnum"];
             provider_response?: string;
@@ -1226,7 +1298,8 @@ export interface components {
             readonly date_paid: string;
             transaction_desc: string;
             status?: components["schemas"]["TransactionStatusEnum"];
-            transaction_type?: components["schemas"]["TransactionTypeEnum"];
+            /** @default  */
+            transaction_type: components["schemas"]["TransactionTypeEnum"];
             readonly payment: number;
             readonly payment_details: components["schemas"]["PaymentSummary"];
         };
@@ -2431,6 +2504,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomUser"];
+                };
+            };
+        };
+    };
+    user_api_v1_auth_password_change_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChangeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PasswordChangeRequest"];
+                "multipart/form-data": components["schemas"]["PasswordChangeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordChangeResponse"];
+                };
+            };
+        };
+    };
+    user_api_v1_auth_password_reset_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PasswordResetRequestRequest"];
+                "multipart/form-data": components["schemas"]["PasswordResetRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetRequestResponse"];
+                };
+            };
+        };
+    };
+    user_api_v1_auth_password_reset_confirm_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetConfirmRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PasswordResetConfirmRequest"];
+                "multipart/form-data": components["schemas"]["PasswordResetConfirmRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetConfirmResponse"];
                 };
             };
         };
