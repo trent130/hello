@@ -6,15 +6,20 @@ from urllib.parse import urljoin
 
 import requests
 from django.conf import settings
+from django.db import IntegrityError, transaction
 from django.urls import reverse
+from django.utils import timezone
 
 
 class PaymentGatewayError(Exception):
     """A safe, user-facing payment gateway failure."""
 
-    def __init__(self, message, *, uncertain=False):
+    def __init__(self, message, *, uncertain=False, provider_data=None):
         super().__init__(message)
         self.uncertain = uncertain
+        # Any provider identifiers the gateway managed to read before failing.
+        # They are persisted on the intent so a later callback can still match.
+        self.provider_data = provider_data or {}
 
 
 class PaymentProviderNotConfigured(PaymentGatewayError):
@@ -150,7 +155,13 @@ class MpesaPaymentGateway:
             description = response_data.get("ResponseDescription", "") or response_data.get(
                 "errorMessage", ""
             )
-            raise PaymentGatewayError(description or "The payment provider rejected the request.")
+            raise PaymentGatewayError(
+                description or "The payment provider rejected the request.",
+                provider_data={
+                    "checkout_request_id": checkout_request_id[:100],
+                    "merchant_request_id": merchant_request_id[:100],
+                },
+            )
 
         return {
             "status": "processing",
@@ -213,72 +224,134 @@ class MpesaPaymentGateway:
         )
 
 
+def _success_exception_reason(intent, receipt):
+    """Return why a genuine success must be reviewed instead of ledgered.
+
+    An empty string means the success may safely own the offer's single
+    payment slot.
+    """
+    from .models import Payment, PaymentIntent
+
+    if intent.status == "cancelled":
+        return "Late success after cancellation; review and refund if needed."
+    if intent.requires_review and intent.failure_reason:
+        return intent.failure_reason
+    if intent.offer_id:
+        other_money_exists = (
+            Payment.objects.filter(payment_intent__offer_id=intent.offer_id)
+            .exclude(payment_intent_id=intent.pk)
+            .exists()
+            or PaymentIntent.objects.filter(
+                offer_id=intent.offer_id,
+                status="succeeded",
+            )
+            .exclude(pk=intent.pk)
+            .exists()
+        )
+        if other_money_exists:
+            return "Another payment already succeeded for this offer; review and refund if needed."
+        if (
+            PaymentIntent.objects.filter(
+                offer_id=intent.offer_id,
+                status__in=("pending", "processing"),
+            )
+            .exclude(pk=intent.pk)
+            .exists()
+        ):
+            return "Late success while another attempt is active; review and refund if needed."
+    if (
+        receipt
+        and PaymentIntent.objects.filter(provider_reference=receipt).exclude(pk=intent.pk).exists()
+    ):
+        return "M-Pesa receipt already recorded on another payment; review and refund if needed."
+    return ""
+
+
 def record_successful_payment(intent, metadata=None):
     """Record the immutable Payment/Transaction ledger rows for a confirmed intent.
 
     The caller must hold a ``select_for_update()`` lock on ``intent`` and must
     already have confirmed the payment with the provider. The function is
     idempotent: repeated calls reuse the Payment/Transaction created by the
-    first call. Returns the Payment row.
+    first call.
+
+    A genuine success that must not become a second payment for the same offer
+    (a cancelled intent, another attempt is active or already paid, or the
+    M-Pesa receipt is already ledgered) is stored as an exception instead:
+    ``requires_review`` is set with a reason and no Payment/Transaction is
+    written. Returns the Payment row, or ``None`` for a review exception.
     """
     from .models import Payment, PaymentIntent, Transaction
 
     metadata = metadata or {}
     receipt = str(metadata.get("MpesaReceiptNumber", "") or "")[:100]
 
-    payment, _ = Payment.objects.get_or_create(
-        payment_intent=intent,
-        defaults={
-            "user": intent.user,
-            "price": intent.amount,
-            "payment_mode": intent.payment_mode,
-            "description": f"Payment for {intent.property_paid_for.title}"[:255],
-            "property_paid_for": intent.property_paid_for,
-        },
-    )
-    Transaction.objects.get_or_create(
-        payment=payment,
-        transaction_type="payment",
-        defaults={
-            "amount": intent.amount,
-            "transaction_desc": "M-Pesa property payment",
-            "status": "paid",
-        },
-    )
-
-    update_fields = ["callback_payload", "failure_reason", "updated_at"]
-    receipt_is_available = (
-        receipt
-        and not PaymentIntent.objects.filter(
-            provider_reference=receipt,
+    exception_reason = _success_exception_reason(intent, receipt)
+    if exception_reason:
+        intent.requires_review = True
+        intent.failure_reason = exception_reason
+        intent.save(
+            update_fields=[
+                "callback_payload",
+                "failure_reason",
+                "requires_review",
+                "checkout_request_id",
+                "merchant_request_id",
+                "updated_at",
+            ]
         )
-        .exclude(pk=intent.pk)
-        .exists()
-    )
-    if receipt_is_available:
+        return None
+
+    update_fields = [
+        "callback_payload",
+        "failure_reason",
+        "requires_review",
+        "status",
+        "checkout_request_id",
+        "merchant_request_id",
+        "updated_at",
+    ]
+    intent.requires_review = False
+    intent.failure_reason = ""
+    intent.status = "succeeded"
+    if receipt:
         intent.provider_reference = receipt
         update_fields.append("provider_reference")
 
-    # The partial unique constraint allows one active intent per offer. A late
-    # success for an older intent must never overwrite the intent that is
-    # currently active, but the money record is still kept for reconciliation.
-    has_other_active_intent = (
-        intent.offer_id
-        and PaymentIntent.objects.filter(
-            offer_id=intent.offer_id,
-            status__in=("pending", "processing", "succeeded"),
+    try:
+        with transaction.atomic():
+            payment, _ = Payment.objects.get_or_create(
+                payment_intent=intent,
+                defaults={
+                    "user": intent.user,
+                    "price": intent.amount,
+                    "payment_mode": intent.payment_mode,
+                    "description": f"Payment for {intent.property_paid_for.title}"[:255],
+                    "property_paid_for": intent.property_paid_for,
+                },
+            )
+            Transaction.objects.get_or_create(
+                payment=payment,
+                transaction_type="payment",
+                defaults={
+                    "amount": intent.amount,
+                    "transaction_desc": "M-Pesa property payment",
+                    "status": "paid",
+                },
+            )
+            intent.save(update_fields=update_fields)
+    except IntegrityError:
+        # A concurrent callback or attempt won a unique constraint. Roll the
+        # partial ledger write back and keep the success as an exception.
+        PaymentIntent.objects.filter(pk=intent.pk).update(
+            callback_payload=intent.callback_payload,
+            failure_reason=(
+                "Duplicate payment for this offer or receipt; review and refund if needed."
+            ),
+            requires_review=True,
+            updated_at=timezone.now(),
         )
-        .exclude(pk=intent.pk)
-        .exists()
-    )
-    if has_other_active_intent:
-        intent.status = "failed"
-        intent.failure_reason = "Late successful payment recorded; another attempt is active."
-    else:
-        intent.status = "succeeded"
-        intent.failure_reason = ""
-    update_fields.append("status")
-    intent.save(update_fields=update_fields)
+        return None
     return payment
 
 

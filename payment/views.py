@@ -1,4 +1,5 @@
 import logging
+import uuid
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -87,12 +88,13 @@ def _sanitized_callback_payload(callback, metadata):
 def _valid_callback_for_intent(intent, callback, metadata, require_payment_metadata=False):
     checkout_request_id = str(callback.get("CheckoutRequestID", "") or "")
     merchant_request_id = str(callback.get("MerchantRequestID", "") or "")
-    if (
-        not intent.checkout_request_id
-        or checkout_request_id != intent.checkout_request_id
-        or not intent.merchant_request_id
-        or merchant_request_id != intent.merchant_request_id
-    ):
+    if intent.checkout_request_id:
+        if checkout_request_id != intent.checkout_request_id:
+            return False
+    elif not checkout_request_id:
+        # Nothing can tie this callback to the push.
+        return False
+    if intent.merchant_request_id and merchant_request_id != intent.merchant_request_id:
         return False
 
     if not require_payment_metadata:
@@ -112,15 +114,58 @@ def _valid_callback_for_intent(intent, callback, metadata, require_payment_metad
     return _phones_match(intent.phone_number, metadata.get("PhoneNumber"))
 
 
+def _store_callback_provider_ids(intent, callback):
+    """Fill provider request IDs from an authenticated callback.
+
+    An intent created from an uncertain gateway start has no IDs; the
+    callback token plus the provider payload prove which push completed, so
+    the IDs are adopted here and persisted by the caller. Returns the field
+    names that changed.
+    """
+    fields = []
+    checkout_request_id = str(callback.get("CheckoutRequestID", "") or "")[:100]
+    merchant_request_id = str(callback.get("MerchantRequestID", "") or "")[:100]
+    if checkout_request_id and not intent.checkout_request_id:
+        intent.checkout_request_id = checkout_request_id
+        fields.append("checkout_request_id")
+    if merchant_request_id and not intent.merchant_request_id:
+        intent.merchant_request_id = merchant_request_id
+        fields.append("merchant_request_id")
+    return fields
+
+
 class PaymentIntentView(generics.ListCreateAPIView):
     serializer_class = PaymentIntentSerializer
     permission_classes = [permissions.IsAuthenticated]
     throttle_scope = "payment"
 
+    def get_throttles(self):
+        # Reads must not consume the write budget used to start a payment
+        # (EA-06); the scoped throttle only applies to unsafe methods.
+        if self.request.method in permissions.SAFE_METHODS:
+            return []
+        return super().get_throttles()
+
     def get_queryset(self):
         return PaymentIntent.objects.filter(user=self.request.user).select_related(
             "property_paid_for"
         )
+
+    def _active_intent_response(self, active_intent, request):
+        requested_phone = (
+            request.data.get("phone_number") if isinstance(request.data, dict) else None
+        )
+        if requested_phone and not _phones_match(active_intent.phone_number, requested_phone):
+            return Response(
+                {
+                    "detail": (
+                        "An active payment attempt for this offer uses a different "
+                        "phone number. Cancel it before retrying."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(self.get_serializer(active_intent).data, status=status.HTTP_200_OK)
 
     def create(self, request, *args, **kwargs):
         idempotency_key = request.headers.get("Idempotency-Key", "").strip()
@@ -137,6 +182,11 @@ class PaymentIntentView(generics.ListCreateAPIView):
 
         existing = self.get_queryset().filter(idempotency_key=idempotency_key).first()
         if existing:
+            if not isinstance(request.data, dict):
+                return Response(
+                    {"detail": "Invalid request body."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             requested_offer = request.data.get("offer")
             requested_phone = request.data.get("phone_number")
             if str(existing.offer_id) != str(requested_offer) or not _phones_match(
@@ -172,7 +222,7 @@ class PaymentIntentView(generics.ListCreateAPIView):
             .first()
         )
         if active_intent:
-            return Response(self.get_serializer(active_intent).data, status=status.HTTP_200_OK)
+            return self._active_intent_response(active_intent, request)
         try:
             intent = serializer.save(
                 user=request.user,
@@ -197,7 +247,7 @@ class PaymentIntentView(generics.ListCreateAPIView):
                 .first()
             )
             if active_intent:
-                return Response(self.get_serializer(active_intent).data, status=status.HTTP_200_OK)
+                return self._active_intent_response(active_intent, request)
             raise
 
         try:
@@ -206,13 +256,21 @@ class PaymentIntentView(generics.ListCreateAPIView):
             # Keep the configuration detail in the logs, never in the payer's
             # response or on the stored intent (S-35).
             logger.warning("Payment gateway start failed for intent %s: %s", intent.pk, exc)
+            update_fields = ["status", "failure_reason", "updated_at"]
+            # Persist any provider IDs read before the failure so a later
+            # callback can still be matched (EP-60).
+            for field in ("checkout_request_id", "merchant_request_id"):
+                value = str(exc.provider_data.get(field, "") or "")[:100]
+                if value and not getattr(intent, field):
+                    setattr(intent, field, value)
+                    update_fields.append(field)
             intent.status = "processing" if exc.uncertain else "failed"
             intent.failure_reason = (
                 "The payment request is being processed and will be confirmed shortly."
                 if exc.uncertain
                 else "The payment provider is unavailable."
             )
-            intent.save(update_fields=["status", "failure_reason", "updated_at"])
+            intent.save(update_fields=update_fields)
             detail = (
                 "The payment request is being processed; we will confirm it shortly."
                 if exc.uncertain
@@ -224,10 +282,41 @@ class PaymentIntentView(generics.ListCreateAPIView):
                 if exc.uncertain
                 else status.HTTP_503_SERVICE_UNAVAILABLE,
             )
+        except Exception:  # noqa: BLE001 - a gateway bug must never become a 500
+            # We cannot know whether Safaricom accepted the push, so the intent
+            # fails closed and the offer is released; a genuine late callback is
+            # still recovered by mpesa_callback.
+            logger.exception("Unexpected payment gateway error for intent %s", intent.pk)
+            intent.status = "failed"
+            intent.failure_reason = "The payment provider returned an unexpected response."
+            intent.save(update_fields=["status", "failure_reason", "updated_at"])
+            return Response(
+                {
+                    "detail": "Payments are temporarily unavailable. Please try again later.",
+                    "payment_intent": self.get_serializer(intent).data,
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
-        intent.status = provider_result["status"]
-        intent.checkout_request_id = provider_result["checkout_request_id"]
-        intent.merchant_request_id = provider_result["merchant_request_id"]
+        if not isinstance(provider_result, dict) or not provider_result.get("checkout_request_id"):
+            logger.warning("Payment gateway returned a malformed result for intent %s", intent.pk)
+            intent.status = "failed"
+            intent.failure_reason = "The payment provider returned an unexpected response."
+            intent.save(update_fields=["status", "failure_reason", "updated_at"])
+            return Response(
+                {
+                    "detail": "Payments are temporarily unavailable. Please try again later.",
+                    "payment_intent": self.get_serializer(intent).data,
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        provider_status = provider_result.get("status")
+        intent.status = (
+            provider_status if provider_status in ("pending", "processing") else "processing"
+        )
+        intent.checkout_request_id = str(provider_result.get("checkout_request_id", ""))[:100]
+        intent.merchant_request_id = str(provider_result.get("merchant_request_id", "") or "")[:100]
         intent.save(
             update_fields=[
                 "status",
@@ -243,11 +332,13 @@ class PaymentIntentCancelView(generics.GenericAPIView):
     """Let the owner cancel an unresolved intent and release the offer.
 
     M-Pesa has no cancel API for an STK push, so this only closes the local
-    attempt. A genuine late callback is still recorded by ``mpesa_callback``.
+    attempt. A genuine late callback is still processed by ``mpesa_callback``
+    and is flagged for review instead of being recorded as a second payment.
     """
 
     serializer_class = PaymentIntentSerializer
     permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "payment"
 
     def post(self, request, pk):
         with transaction.atomic():
@@ -264,11 +355,21 @@ class PaymentIntentCancelView(generics.GenericAPIView):
                     {"detail": "A successful payment cannot be cancelled."},
                     status=status.HTTP_409_CONFLICT,
                 )
+            if intent.status == "cancelled":
+                return Response(
+                    {"detail": "This payment attempt was already cancelled."},
+                    status=status.HTTP_409_CONFLICT,
+                )
             if intent.status in ("pending", "processing"):
                 intent.status = "cancelled"
                 intent.failure_reason = "Cancelled by the customer."
                 intent.save(update_fields=["status", "failure_reason", "updated_at"])
-        return Response(self.get_serializer(intent).data)
+        data = dict(self.get_serializer(intent).data)
+        data["detail"] = (
+            "The M-Pesa request cannot be revoked. If the customer completes it, "
+            "a late success may still arrive and will be reviewed for a refund."
+        )
+        return Response(data)
 
 
 class PaymentView(generics.ListAPIView):
@@ -304,6 +405,16 @@ class TransactionView(generics.ListAPIView):
 @permission_classes([permissions.AllowAny])
 @throttle_classes([MpesaCallbackThrottle])
 def mpesa_callback(request, token):
+    try:
+        token_uuid = uuid.UUID(str(token))
+    except (ValueError, AttributeError, TypeError):
+        return JsonResponse({"ResultCode": 1, "ResultDesc": "Unknown payment intent"}, status=404)
+
+    intent = PaymentIntent.objects.filter(callback_token=token_uuid).first()
+    if intent is not None and intent.status == "succeeded":
+        # The intent is final: answer a provider retry without parsing the body.
+        return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
+
     content_length = request.META.get("CONTENT_LENGTH")
     try:
         if content_length and int(content_length) > settings.MPESA_CALLBACK_MAX_BYTES:
@@ -331,11 +442,8 @@ def mpesa_callback(request, token):
     if not isinstance(callback, dict) or "ResultCode" not in callback:
         return JsonResponse({"ResultCode": 1, "ResultDesc": "Invalid callback payload"}, status=400)
 
-    intent = PaymentIntent.objects.filter(callback_token=token).first()
     if intent is None:
         return JsonResponse({"ResultCode": 1, "ResultDesc": "Unknown payment intent"}, status=404)
-    if intent.status == "succeeded":
-        return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
 
     result_code = str(callback.get("ResultCode"))
     metadata = _metadata(callback)
@@ -346,6 +454,10 @@ def mpesa_callback(request, token):
         return JsonResponse(
             {"ResultCode": 1, "ResultDesc": "Callback did not match payment intent"}, status=400
         )
+    # An intent from an uncertain start has no IDs; adopt the provider's in
+    # memory so confirm() can query them. They are persisted only after the
+    # payment is confirmed (EP-60).
+    _store_callback_provider_ids(intent, callback)
 
     callback_payload = _sanitized_callback_payload(callback, metadata)
 
@@ -369,6 +481,8 @@ def mpesa_callback(request, token):
         logger.error("Received a successful M-Pesa callback while payments are disabled")
         with transaction.atomic():
             locked = PaymentIntent.objects.select_for_update().get(pk=intent.pk)
+            # Provider IDs stay in the stored payload only: reconcile derives
+            # them again once it can confirm the payment (EP-60).
             locked.callback_payload = callback_payload
             locked.failure_reason = (
                 "Payment provider disabled; callback recorded for reconciliation."
@@ -386,6 +500,8 @@ def mpesa_callback(request, token):
         logger.warning("M-Pesa confirmation uncertain for payment intent %s: %s", intent.pk, exc)
         with transaction.atomic():
             locked = PaymentIntent.objects.select_for_update().get(pk=intent.pk)
+            # Do not adopt the callback's IDs on an unconfirmed payment:
+            # reconcile re-derives them from the stored payload (EP-60).
             locked.callback_payload = callback_payload
             locked.failure_reason = "Payment confirmation is pending."
             locked.save(update_fields=["callback_payload", "failure_reason", "updated_at"])
@@ -407,11 +523,21 @@ def mpesa_callback(request, token):
         locked.callback_payload = callback_payload
         if not confirmed:
             logger.warning("M-Pesa confirmation rejected callback for payment intent %s", locked.pk)
+            # Keep the intent's original (possibly empty) provider IDs: a
+            # rejected callback must not poison the genuine one (EP-60).
             locked.failure_reason = "M-Pesa did not confirm the payment."
             locked.save(update_fields=["callback_payload", "failure_reason", "updated_at"])
             return JsonResponse(
                 {"ResultCode": 1, "ResultDesc": "Payment is not confirmed"}, status=503
             )
-        record_successful_payment(locked, metadata)
+        # Confirmed: now it is safe to adopt the callback's provider IDs.
+        _store_callback_provider_ids(locked, callback)
+        payment = record_successful_payment(locked, metadata)
+        if payment is None:
+            logger.error(
+                "M-Pesa success for payment intent %s needs review: %s",
+                locked.pk,
+                locked.failure_reason,
+            )
 
     return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
