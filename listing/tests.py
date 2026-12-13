@@ -820,6 +820,12 @@ class ListingInputHardeningApiTest(TestCase):
         response = self.client.get("/api/v1/listings/", {"search": "Nairobi"})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+        # Other icontains filters are bounded the same way.
+        for field in ("city", "county", "neighborhood"):
+            response = self.client.get("/api/v1/listings/", {field: "a" * 60000})
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn(field, response.data)
+
     # EI-06 / EI-07
     def test_listing_rejects_out_of_range_bedrooms_and_bathrooms(self):
         self.client.force_authenticate(self.provider)
