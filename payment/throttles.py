@@ -1,3 +1,5 @@
+import uuid
+
 from rest_framework import exceptions
 from rest_framework.settings import api_settings
 from rest_framework.throttling import AnonRateThrottle
@@ -40,7 +42,7 @@ class MpesaCallbackThrottle(AnonRateThrottle):
 
     def allow_request(self, request, view):
         token = getattr(view, "kwargs", {}).get("token")
-        if token and PaymentIntent.objects.filter(callback_token=token).exists():
+        if token and self._is_known_intent(token):
             self.rate = api_settings.DEFAULT_THROTTLE_RATES.get(self.scope, "300/minute")
             self.key = f"mpesa-callback:{token}"
         else:
@@ -51,6 +53,14 @@ class MpesaCallbackThrottle(AnonRateThrottle):
             self.key = f"mpesa-callback-invalid:{self.get_ident(request)}"
         self.num_requests, self.duration = self.parse_rate(self.rate)
         return super().allow_request(request, view)
+
+    @staticmethod
+    def _is_known_intent(token):
+        try:
+            uuid.UUID(str(token))
+        except (ValueError, AttributeError, TypeError):
+            return False
+        return PaymentIntent.objects.filter(callback_token=token).exists()
 
     def get_cache_key(self, request, view):
         return self.key

@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -30,6 +30,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         now = timezone.now()
         dry_run = options["dry_run"]
+        limit = options["limit"]
+        if limit < 0:
+            raise CommandError("--limit must be zero or greater.")
 
         stale = PaymentIntent.objects.filter(
             status__in=("pending", "processing"),
@@ -50,19 +53,29 @@ class Command(BaseCommand):
             return
 
         # Processing intents plus intents that received a successful callback
-        # while the provider was unavailable (recorded for reconciliation).
+        # while the provider was unavailable (recorded for reconciliation). An
+        # intent whose start was uncertain has no checkout id yet, but its
+        # stored callback carries the provider IDs, so it is a candidate too.
+        # Intents already flagged for review need a human, not another query.
         candidates = (
-            PaymentIntent.objects.filter(
-                checkout_request_id__gt="",
-                payment__isnull=True,
-            )
-            .filter(Q(status="processing") | Q(status="failed", callback_payload__ResultCode="0"))
-            .order_by("created_at")[: options["limit"]]
+            PaymentIntent.objects.filter(payment__isnull=True)
+            .exclude(requires_review=True)
+            .filter(Q(checkout_request_id__gt="") | Q(callback_payload__ResultCode="0"))
+            .filter(Q(status="processing") | Q(callback_payload__ResultCode="0"))
+            .order_by("created_at")[:limit]
         )
 
         reconciled = 0
         for pk in list(candidates.values_list("pk", flat=True)):
             intent = PaymentIntent.objects.get(pk=pk)
+            payload = intent.callback_payload or {}
+            if not intent.checkout_request_id:
+                intent.checkout_request_id = str(payload.get("CheckoutRequestID", "") or "")[:100]
+            if not intent.merchant_request_id:
+                intent.merchant_request_id = str(payload.get("MerchantRequestID", "") or "")[:100]
+            if not intent.checkout_request_id:
+                self.stderr.write(f"{pk}: no CheckoutRequestID available; skipped.")
+                continue
             try:
                 confirmed = get_payment_gateway().confirm(intent)
             except PaymentGatewayError as exc:
@@ -87,8 +100,11 @@ class Command(BaseCommand):
                 locked = PaymentIntent.objects.select_for_update().get(pk=pk)
                 if locked.status == "succeeded":
                     continue
+                if not locked.checkout_request_id:
+                    locked.checkout_request_id = intent.checkout_request_id
+                    locked.merchant_request_id = intent.merchant_request_id
                 metadata = (locked.callback_payload or {}).get("CallbackMetadata", {})
-                record_successful_payment(locked, metadata)
-            reconciled += 1
+                if record_successful_payment(locked, metadata) is not None:
+                    reconciled += 1
 
         self.stdout.write(f"Reconciled {reconciled} payment intent(s).")

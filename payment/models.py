@@ -1,5 +1,6 @@
 import uuid
 
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from listing.models import generate_unique_slug
@@ -46,6 +47,10 @@ class PaymentIntent(models.Model):
     checkout_request_id = models.CharField(max_length=100, blank=True)
     provider_reference = models.CharField(max_length=100, blank=True)
     failure_reason = models.CharField(max_length=255, blank=True)
+    # A genuine late success that must not become a Payment (another attempt
+    # owns the offer, the intent was cancelled, or the receipt was reused).
+    # Ops reviews it and refunds or records it by hand.
+    requires_review = models.BooleanField(default=False)
     callback_payload = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -107,6 +112,8 @@ class Payment(models.Model):
         return f"{self.payment_mode} by {self.user.username}"
 
     def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("Payment ledger records are immutable once written.")
         if not self.slug:
             self.slug = generate_unique_slug()
         super().save(*args, **kwargs)
@@ -139,10 +146,20 @@ class Transaction(models.Model):
         max_length=200, choices=TRANSACTION_TYPE_CHOICES, default=""
     )
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["payment", "transaction_type"],
+                name="unique_transaction_payment_type",
+            ),
+        ]
+
     def __str__(self):
         return f"transaction for {self.payment.user.username}"
 
     def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("Transaction ledger records are immutable once written.")
         if not self.slug:
             self.slug = generate_unique_slug()
         super().save(*args, **kwargs)
