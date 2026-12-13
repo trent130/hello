@@ -1,3 +1,5 @@
+import logging
+
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.exceptions import ValidationError
@@ -9,18 +11,28 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError, InvalidToken
 from django.conf import settings
 from django.contrib.auth import logout
+from django.contrib.auth.tokens import default_token_generator
+from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.urls import reverse
 from django.utils import timezone
-from .authentication import enforce_csrf
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
+from .authentication import denylist_access_token, enforce_csrf, revoke_refresh_tokens
 from .models import CustomUser, ProviderApplication
 from .serializers import (
     CustomUserSerializer,
     LoginSerializer,
+    PasswordChangeSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
+    ProviderApplicationReviewSerializer,
     ProviderApplicationSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 # custom user views
@@ -56,14 +68,12 @@ class ProviderApplicationReviewView(generics.UpdateAPIView):
 
     def update(self, request, *args, **kwargs):
         application = self.get_object()
-        next_status = request.data.get("status")
-        if next_status not in {"approved", "rejected"}:
-            return Response(
-                {"status": "Choose approved or rejected."}, status=status.HTTP_400_BAD_REQUEST
-            )
+        serializer = ProviderApplicationReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        next_status = serializer.validated_data["status"]
         with transaction.atomic():
             application.status = next_status
-            application.review_notes = request.data.get("review_notes", "")
+            application.review_notes = serializer.validated_data["review_notes"]
             application.reviewed_by = request.user
             application.reviewed_at = timezone.now()
             application.save(
@@ -160,6 +170,10 @@ def check_authentification(request):
 @permission_classes([permissions.AllowAny])
 def logout_view(request):
     enforce_csrf(request)
+    raw_access = request.COOKIES.get(settings.AUTH_ACCESS_COOKIE)
+    if raw_access:
+        # The access token is stateless; revoke its jti until it expires.
+        denylist_access_token(raw_access)
     raw_refresh = request.COOKIES.get(settings.AUTH_REFRESH_COOKIE)
     if raw_refresh:
         try:
@@ -248,6 +262,96 @@ def auth_me(request):
             "provider_status": user.provider_status,
         }
     )
+
+
+class PasswordResetRequestView(generics.GenericAPIView):
+    """Always answers 200: the response must not reveal whether the email exists."""
+
+    serializer_class = PasswordResetRequestSerializer
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "password_reset"
+
+    @extend_schema(
+        request=PasswordResetRequestSerializer,
+        responses={
+            200: inline_serializer(
+                name="PasswordResetRequestResponse",
+                fields={"detail": serializers.CharField()},
+            )
+        },
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"].strip()
+        user = CustomUser.objects.filter(email__iexact=email, is_active=True).first()
+        if user is not None and user.has_usable_password():
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            reset_url = f"{settings.FRONTEND_URL}/reset-password?uid={uid}&token={token}"
+            try:
+                send_mail(
+                    subject="Reset your Nyumba password",
+                    message=(
+                        "We received a request to reset the password for this address.\n\n"
+                        f"Open this link to choose a new password:\n{reset_url}\n\n"
+                        "The link works once and expires in "
+                        f"{settings.PASSWORD_RESET_TIMEOUT // 60} minutes. "
+                        "If you did not ask for a reset, you can ignore this e-mail."
+                    ),
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[user.email],
+                )
+            except Exception:  # pragma: no cover - backend failure must not leak existence
+                logger.exception("Password reset e-mail could not be sent.")
+        return Response(
+            {"detail": "If an account exists for that address, a reset e-mail has been sent."}
+        )
+
+
+class PasswordResetConfirmView(generics.GenericAPIView):
+    serializer_class = PasswordResetConfirmSerializer
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "password_reset_confirm"
+
+    @extend_schema(
+        request=PasswordResetConfirmSerializer,
+        responses={
+            200: inline_serializer(
+                name="PasswordResetConfirmResponse",
+                fields={"detail": serializers.CharField()},
+            )
+        },
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.validated_data["user"]
+        user.set_password(serializer.validated_data["new_password"])
+        user.save(update_fields=["password"])
+        revoke_refresh_tokens(user)
+        return Response({"detail": "Password has been reset."})
+
+
+class PasswordChangeView(generics.GenericAPIView):
+    serializer_class = PasswordChangeSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        request=PasswordChangeSerializer,
+        responses={
+            200: inline_serializer(
+                name="PasswordChangeResponse",
+                fields={"detail": serializers.CharField()},
+            )
+        },
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        revoke_refresh_tokens(request.user)
+        return Response({"detail": "Password changed."})
 
 
 @extend_schema(exclude=True)

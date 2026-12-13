@@ -170,6 +170,8 @@ REST_FRAMEWORK = {
         "payment_callback": "60/minute",
         "marketplace_write": "30/minute",
         "provider_application": "3/day",
+        "password_reset": "5/hour",
+        "password_reset_confirm": "10/hour",
     },
 }
 
@@ -273,6 +275,10 @@ EMAIL_BACKEND = config(
     ),
 )
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@nyumba.local")
+# Base URL of the Next.js app, used for links in outgoing e-mail.
+FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:3000").rstrip("/")
+# Seconds a password-reset link stays valid (Django's token generator checks it).
+PASSWORD_RESET_TIMEOUT = config("PASSWORD_RESET_TIMEOUT", default=3600, cast=int)
 PAYMENT_PROVIDER = config("PAYMENT_PROVIDER", default="disabled").strip().lower()
 MPESA_CALLBACK_BASE_URL = config("MPESA_CALLBACK_BASE_URL", default="").strip().rstrip("/")
 MPESA_CALLBACK_MAX_BYTES = config("MPESA_CALLBACK_MAX_BYTES", default=16384, cast=int)
