@@ -5,6 +5,11 @@ from phonenumber_field.modelfields import PhoneNumberField
 
 
 class CustomUserManager(BaseUserManager):
+    @classmethod
+    def normalize_email(cls, email):
+        """Lowercase the whole address: one mailbox maps to one account."""
+        return super().normalize_email(email).lower()
+
     def create_user(self, email, password=None, **extra_fields):
         if not email:
             raise ValueError("email must be set")

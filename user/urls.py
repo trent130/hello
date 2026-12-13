@@ -8,6 +8,21 @@ urlpatterns = [
     path("api/v1/auth/login/", views.UserLoginView.as_view(), name="api-auth-login"),
     path("api/v1/auth/refresh/", views.CookieTokenRefreshView.as_view(), name="api-auth-refresh"),
     path("api/v1/auth/me/", views.auth_me, name="api-auth-me"),
+    path(
+        "api/v1/auth/password/reset/",
+        views.PasswordResetRequestView.as_view(),
+        name="api-auth-password-reset",
+    ),
+    path(
+        "api/v1/auth/password/reset/confirm/",
+        views.PasswordResetConfirmView.as_view(),
+        name="api-auth-password-reset-confirm",
+    ),
+    path(
+        "api/v1/auth/password/change/",
+        views.PasswordChangeView.as_view(),
+        name="api-auth-password-change",
+    ),
     path("logout/", views.logout_view, name="logout"),
     path(
         "api/v1/provider/applications/",

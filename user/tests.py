@@ -1,11 +1,17 @@
+import re
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
+from django.core import mail
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.test import RequestFactory, TestCase, override_settings
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
 
 from .admin import CustomUserAdmin
 from .models import CustomUser, ProviderApplication
@@ -223,6 +229,22 @@ class ProviderApplicationApiTest(TestCase):
         self.assertEqual(self.user.user_type, "agent")
         self.assertEqual(self.user.provider_status, "approved")
 
+    def test_review_rejects_non_object_and_invalid_bodies(self):
+        application = ProviderApplication.objects.create(user=self.user, requested_type="agent")
+        self.client.force_authenticate(self.admin)
+
+        for body in (None, [], {"status": ["approved"]}, {"status": "bogus"}):
+            with self.subTest(body=body):
+                response = self.client.patch(
+                    f"/user/api/v1/provider/applications/{application.pk}/review/",
+                    body,
+                    format="json",
+                )
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        application.refresh_from_db()
+        self.assertEqual(application.status, "pending")
+
 
 class RegistrationApiTest(TestCase):
     def setUp(self):
@@ -335,3 +357,355 @@ class PasswordHasherConfigurationTest(TestCase):
 
         self.assertTrue(check_password("legacy-pass", legacy))
         self.assertFalse(check_password("wrong-pass", legacy))
+
+
+# --- Edge-review regressions (EA-01, EA-02, EA-03, EA-04, EA-05, EI-03) ---
+
+
+def csrf_token(client):
+    client.get("/user/get_csrf_token/")
+    return client.cookies[settings.CSRF_COOKIE_NAME].value
+
+
+def login(client, email, password):
+    return client.post(
+        "/user/api/v1/auth/login/",
+        {"email": email, "password": password},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token(client),
+    )
+
+
+class AccessTokenRevocationTest(TestCase):
+    """EA-01: logout revokes the access cookie, not just the refresh token."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient(enforce_csrf_checks=True)
+        self.user = CustomUser.objects.create_user(
+            username="revoke-user", email="revoke@example.com", password="password123"
+        )
+
+    def test_access_cookie_is_rejected_after_logout(self):
+        self.assertEqual(login(self.client, "revoke@example.com", "password123").status_code, 200)
+        access = self.client.cookies[settings.AUTH_ACCESS_COOKIE].value
+
+        response = self.client.post("/user/logout/", HTTP_X_CSRFTOKEN=csrf_token(self.client))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # Replay the access cookie captured before logout.
+        self.client.cookies[settings.AUTH_ACCESS_COOKIE] = access
+        replay = self.client.get("/user/api/v1/auth/me/")
+        self.assertEqual(replay.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class StaleAccessCookieTest(TestCase):
+    """EA-02: a bad access cookie must not lock the client out."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient(enforce_csrf_checks=True)
+        self.user = CustomUser.objects.create_user(
+            username="stale-user", email="stale@example.com", password="password123"
+        )
+
+    def set_corrupt_access_cookie(self):
+        self.client.cookies[settings.AUTH_ACCESS_COOKIE] = "not-a-jwt"
+
+    def test_login_works_with_a_corrupt_access_cookie(self):
+        self.set_corrupt_access_cookie()
+
+        response = login(self.client, "stale@example.com", "password123")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_login_works_with_an_expired_access_cookie(self):
+        expired = AccessToken.for_user(self.user)
+        expired.set_exp(
+            from_time=timezone.now() - timedelta(hours=1), lifetime=timedelta(minutes=5)
+        )
+        self.client.cookies[settings.AUTH_ACCESS_COOKIE] = str(expired)
+
+        response = login(self.client, "stale@example.com", "password123")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_refresh_works_with_a_corrupt_access_cookie(self):
+        self.assertEqual(login(self.client, "stale@example.com", "password123").status_code, 200)
+        self.set_corrupt_access_cookie()
+
+        response = self.client.post(
+            "/user/api/v1/auth/refresh/", HTTP_X_CSRFTOKEN=csrf_token(self.client)
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_register_works_with_a_corrupt_access_cookie(self):
+        self.set_corrupt_access_cookie()
+
+        response = self.client.post(
+            "/user/api/v1/auth/register/",
+            {
+                "username": "stale-new",
+                "first_name": "New",
+                "last_name": "User",
+                "email": "stale-new@example.com",
+                "password": "Str0ng-Passw0rd!x",
+            },
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf_token(self.client),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_logout_works_with_a_corrupt_access_cookie(self):
+        self.assertEqual(login(self.client, "stale@example.com", "password123").status_code, 200)
+        self.set_corrupt_access_cookie()
+
+        response = self.client.post("/user/logout/", HTTP_X_CSRFTOKEN=csrf_token(self.client))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_public_reads_work_with_a_corrupt_access_cookie(self):
+        self.set_corrupt_access_cookie()
+
+        response = self.client.get("/api/v1/listings/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_protected_reads_still_reject_a_corrupt_access_cookie(self):
+        self.set_corrupt_access_cookie()
+
+        response = self.client.get("/user/api/v1/auth/me/")
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class EmailCaseInsensitivityTest(TestCase):
+    """EA-03: one mailbox maps to one account and login ignores case."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient(enforce_csrf_checks=True)
+
+    def register(self, email):
+        return self.client.post(
+            "/user/api/v1/auth/register/",
+            {
+                "username": "case-new",
+                "first_name": "Case",
+                "last_name": "New",
+                "email": email,
+                "password": "Str0ng-Passw0rd!x",
+            },
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf_token(self.client),
+        )
+
+    def test_registration_stores_the_whole_address_lowercase(self):
+        response = self.register("Mixed@Example.COM")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(CustomUser.objects.get(username="case-new").email, "mixed@example.com")
+
+    def test_registration_rejects_a_case_variant_of_an_existing_email(self):
+        CustomUser.objects.create_user(
+            username="case-existing", email="Taken@Example.com", password="password123"
+        )
+
+        response = self.register("taken@example.com")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("email", response.data)
+
+    def test_login_accepts_a_case_variant(self):
+        CustomUser.objects.create_user(
+            username="case-login", email="Case@Example.com", password="password123"
+        )
+
+        response = login(self.client, "Case@Example.COM", "password123")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_login_accepts_a_case_variant_of_a_legacy_mixed_case_row(self):
+        user = CustomUser(username="legacy-case", email="Legacy@Example.com", first_name="Legacy")
+        user.set_password("password123")
+        user.save()
+
+        response = login(self.client, "legacy@example.com", "password123")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+
+class PasswordLengthTest(TestCase):
+    """EA-05: passwords have a sane upper bound."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient(enforce_csrf_checks=True)
+
+    def register(self, password):
+        return self.client.post(
+            "/user/api/v1/auth/register/",
+            {
+                "username": "length-user",
+                "first_name": "Length",
+                "last_name": "User",
+                "email": "length@example.com",
+                "password": password,
+            },
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf_token(self.client),
+        )
+
+    def test_registration_rejects_a_password_over_the_maximum(self):
+        response = self.register("Aa1!" + "x" * 125)  # 129 characters
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("password", response.data)
+
+    def test_registration_accepts_a_password_at_the_maximum(self):
+        response = self.register("Aa1!" + "x" * 124)  # 128 characters
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class PasswordResetApiTest(TestCase):
+    """EA-04: password reset and change password."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient(enforce_csrf_checks=True)
+        self.user = CustomUser.objects.create_user(
+            username="reset-user", email="reset@example.com", password="Old-Passw0rd!23"
+        )
+
+    def request_reset(self, email):
+        return self.client.post(
+            "/user/api/v1/auth/password/reset/",
+            {"email": email},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf_token(self.client),
+        )
+
+    def confirm_reset(self, uid, token, new_password):
+        return self.client.post(
+            "/user/api/v1/auth/password/reset/confirm/",
+            {"uid": uid, "token": token, "new_password": new_password},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf_token(self.client),
+        )
+
+    def change_password(self, current_password, new_password):
+        self.client.force_authenticate(self.user)
+        return self.client.post(
+            "/user/api/v1/auth/password/change/",
+            {"current_password": current_password, "new_password": new_password},
+            format="json",
+        )
+
+    def extract_credentials(self):
+        match = re.search(r"uid=([^&\s]+)&token=([^\s]+)", mail.outbox[-1].body)
+        self.assertIsNotNone(match)
+        return match.group(1), match.group(2)
+
+    def test_unknown_email_gets_the_same_response_and_no_mail(self):
+        known = self.request_reset("reset@example.com")
+        sent = len(mail.outbox)
+
+        unknown = self.request_reset("nobody@example.com")
+
+        self.assertEqual(known.status_code, status.HTTP_200_OK)
+        self.assertEqual(unknown.status_code, status.HTTP_200_OK)
+        self.assertEqual(known.data, unknown.data)
+        self.assertEqual(len(mail.outbox), sent)
+
+    def test_inactive_user_gets_no_mail(self):
+        CustomUser.objects.create_user(
+            username="inactive-reset",
+            email="inactive@example.com",
+            password="password123",
+            is_active=False,
+        )
+        sent = len(mail.outbox)
+
+        response = self.request_reset("inactive@example.com")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), sent)
+
+    def test_reset_link_is_single_use_and_changes_the_password(self):
+        self.request_reset("reset@example.com")
+        self.assertIn(f"{settings.FRONTEND_URL}/reset-password", mail.outbox[-1].body)
+        uid, token = self.extract_credentials()
+
+        response = self.confirm_reset(uid, token, "New-Passw0rd!23")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("New-Passw0rd!23"))
+
+        replay = self.confirm_reset(uid, token, "Other-Passw0rd!23")
+        self.assertEqual(replay.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("token", replay.data)
+
+    def test_old_password_no_longer_works_after_a_reset(self):
+        self.request_reset("reset@example.com")
+        uid, token = self.extract_credentials()
+        self.confirm_reset(uid, token, "New-Passw0rd!23")
+
+        old_login = login(
+            APIClient(enforce_csrf_checks=True), "reset@example.com", "Old-Passw0rd!23"
+        )
+        new_login = login(
+            APIClient(enforce_csrf_checks=True), "reset@example.com", "New-Passw0rd!23"
+        )
+
+        self.assertEqual(old_login.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(new_login.status_code, status.HTTP_200_OK)
+
+    def test_expired_token_is_rejected(self):
+        self.request_reset("reset@example.com")
+        uid, token = self.extract_credentials()
+
+        with override_settings(PASSWORD_RESET_TIMEOUT=-1):
+            response = self.confirm_reset(uid, token, "New-Passw0rd!23")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.check_password("New-Passw0rd!23"))
+
+    def test_weak_new_password_is_rejected(self):
+        self.request_reset("reset@example.com")
+        uid, token = self.extract_credentials()
+
+        response = self.confirm_reset(uid, token, "password")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("new_password", response.data)
+
+    def test_malformed_uid_is_a_400_not_a_500(self):
+        response = self.confirm_reset("not-a-uid!", "token", "New-Passw0rd!23")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("token", response.data)
+
+    def test_change_password_requires_the_current_password(self):
+        response = self.change_password("wrong-password", "New-Passw0rd!23")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("current_password", response.data)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Old-Passw0rd!23"))
+
+    def test_change_password_updates_it_and_enforces_validators(self):
+        weak = self.change_password("Old-Passw0rd!23", "password")
+        self.assertEqual(weak.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("new_password", weak.data)
+
+        response = self.change_password("Old-Passw0rd!23", "New-Passw0rd!23")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("New-Passw0rd!23"))
