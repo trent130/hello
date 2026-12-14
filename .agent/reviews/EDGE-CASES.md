@@ -121,9 +121,13 @@ ruff, OpenAPI schema and **181 tests OK at 85% coverage** (ratchet 80);
 frontend typecheck, lint, **29 unit tests and 15/15 Playwright** (clean `.next`,
 no dev server). The OpenAPI schema and generated client types were regenerated.
 
-Residuals (documented, non-blocking): the `?city=` search crash was closed
-after the merge (all `icontains` filters are now length-bounded); providers can
-move a `sold` listing back to `available` (product decision); cache-flushed
-access-token denylists, inactive-user cookie handling, password-reset timing,
-legacy case-variant emails, and the EF-05/1440px/contrast e2e coverage gap
-remain as noted in the individual reports.
+Residuals after the follow-up pass (`4108f51`): the `?city=` search crash is
+closed (all `icontains` filters length-bounded); a `sold` listing can no longer
+be reopened by its provider (staff only); the access-token denylist is now
+DB-backed and survives a cache flush; `manage.py email_duplicates` reports
+case-variant email conflicts and normalizes only unambiguous addresses
+`--normalize` (the DB unique constraint waits for a clean report).
+
+Still open, non-blocking: password-reset timing (the known-email path sends
+mail synchronously; the proper fix is queued/outbox delivery), inactive-user
+cookie handling, and the EF-05/1440px/contrast e2e coverage gap.
