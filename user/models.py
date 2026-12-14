@@ -120,3 +120,19 @@ class ProviderApplication(models.Model):
                 name="unique_pending_provider_application",
             ),
         ]
+
+
+class RevokedAccessToken(models.Model):
+    """Access-token jtis revoked before their natural expiry (logout).
+
+    Stored in the database so revocation survives a cache flush; the cache is
+    only a fast path in front of this table.
+    """
+
+    jti = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "revoked access token"

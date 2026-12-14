@@ -767,3 +767,71 @@ class PasswordResetApiTest(TestCase):
         response = self.confirm_reset(uid, token, "New-Passw0rd!23")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+
+class AccessTokenRevocationDurabilityTest(TestCase):
+    """Revocation must survive a cache flush (Redis restart, eviction)."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient(enforce_csrf_checks=True)
+        self.user = CustomUser.objects.create_user(
+            username="durable-user", email="durable@example.com", password="password123"
+        )
+
+    def test_revocation_survives_cache_clear(self):
+        self.assertEqual(login(self.client, "durable@example.com", "password123").status_code, 200)
+        access = self.client.cookies[settings.AUTH_ACCESS_COOKIE].value
+        self.client.post("/user/logout/", HTTP_X_CSRFTOKEN=csrf_token(self.client))
+
+        cache.clear()  # simulate a flushed/evicted cache
+
+        bearer = self.client.get("/user/api/v1/auth/me/", HTTP_AUTHORIZATION=f"Bearer {access}")
+        self.assertEqual(bearer.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.client.cookies[settings.AUTH_ACCESS_COOKIE] = access
+        cookie = self.client.get("/user/api/v1/auth/me/")
+        self.assertEqual(cookie.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class EmailDuplicatesCommandTest(TestCase):
+    def setUp(self):
+        # create() bypasses manager normalization on purpose: legacy rows.
+        self.conflict_a = CustomUser.objects.create(
+            username="legacy-a", email="Mixed@Example.com", password="x"
+        )
+        self.conflict_b = CustomUser.objects.create(
+            username="legacy-b", email="mixed@example.com", password="x"
+        )
+        self.clean = CustomUser.objects.create(
+            username="legacy-c", email="Clean@Example.com", password="x"
+        )
+
+    def run_command(self, *args):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        output = StringIO()
+        call_command("email_duplicates", *args, stdout=output)
+        return output.getvalue()
+
+    def test_dry_run_reports_conflicts_and_changes_nothing(self):
+        output = self.run_command()
+
+        self.assertIn("CONFLICT mixed@example.com", output)
+        self.assertTrue(CustomUser.objects.filter(pk=self.clean.pk, email="Clean@Example.com").exists())
+        self.assertEqual(
+            CustomUser.objects.filter(email__iexact="mixed@example.com").count(), 2
+        )
+
+    def test_normalize_lowercases_unambiguous_only(self):
+        output = self.run_command("--normalize")
+
+        self.clean.refresh_from_db()
+        self.conflict_a.refresh_from_db()
+        self.conflict_b.refresh_from_db()
+        self.assertEqual(self.clean.email, "clean@example.com")
+        self.assertEqual(self.conflict_a.email, "Mixed@Example.com")
+        self.assertEqual(self.conflict_b.email, "mixed@example.com")
+        self.assertIn("1 conflict group(s)", output)

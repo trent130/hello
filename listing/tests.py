@@ -914,3 +914,43 @@ class ListingInputHardeningApiTest(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.pending.refresh_from_db()
         self.assertEqual(self.pending.status, "sold")
+
+
+class SoldListingStatusLockTest(TestCase):
+    """Once staff mark a listing sold, providers cannot reopen it."""
+
+    def setUp(self):
+        self.provider = CustomUser.objects.create_user(
+            username="lock-provider", email="lock-provider@example.com", password="password123"
+        )
+        self.staff = CustomUser.objects.create_user(
+            username="lock-staff", email="lock-staff@example.com", password="password123", is_staff=True
+        )
+        self.property = Property.objects.create(
+            title="Locked home",
+            description="A sold home",
+            city="Nairobi",
+            status="sold",
+            address="1 Main St",
+            price=100000,
+            created_by=self.provider,
+        )
+
+    def validate(self, user, value):
+        request = RequestFactory().patch("/")
+        request.user = user
+        serializer = PropertySerializer(
+            self.property, data={"status": value}, partial=True, context={"request": request}
+        )
+        serializer.is_valid()
+        return serializer
+
+    def test_provider_cannot_reopen_a_sold_listing(self):
+        serializer = self.validate(self.provider, "available")
+
+        self.assertIn("status", serializer.errors)
+
+    def test_staff_can_reopen_a_sold_listing(self):
+        serializer = self.validate(self.staff, "available")
+
+        self.assertNotIn("status", serializer.errors)

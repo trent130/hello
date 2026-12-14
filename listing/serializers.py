@@ -134,8 +134,15 @@ class PropertySerializer(serializers.ModelSerializer):
     def validate_status(self, value):
         request = self.context.get("request")
         user = getattr(request, "user", None)
-        if value == "sold" and not (user and user.is_staff):
+        is_staff = bool(user and user.is_staff)
+        if value == "sold" and not is_staff:
             raise serializers.ValidationError("Only staff can mark a listing as sold.")
+        # Once staff mark a listing sold, providers must not undo it by
+        # patching the status back. Relisting means creating a new listing.
+        if self.instance is not None and self.instance.status == "sold" and value != "sold" and not is_staff:
+            raise serializers.ValidationError(
+                "Only staff can change the status of a sold listing."
+            )
         return value
 
     def validate_currency(self, value):

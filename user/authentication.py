@@ -1,8 +1,10 @@
 import time
+from datetime import datetime, UTC
 
 from django.conf import settings
 from django.core.cache import cache
 from django.middleware.csrf import CsrfViewMiddleware
+from django.utils import timezone
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import AccessToken
@@ -13,18 +15,42 @@ ACCESS_DENYLIST_CACHE_PREFIX = "auth:access-denylist:"
 
 
 def denylist_access_token(raw_token):
-    """Revoke an access token until its own expiry (used by logout)."""
+    """Revoke an access token until its own expiry (used by logout).
+
+    The jti is written to the database (durable across cache flushes) and to
+    the cache as a fast path.
+    """
     try:
         token = AccessToken(raw_token)
     except TokenError:
         return
-    ttl = int(token["exp"] - time.time())
-    if ttl > 0:
-        cache.set(f"{ACCESS_DENYLIST_CACHE_PREFIX}{token['jti']}", True, timeout=ttl)
+    expires_at = datetime.fromtimestamp(token["exp"], tz=UTC)
+    ttl = int((expires_at - timezone.now()).total_seconds())
+    if ttl <= 0:
+        return
+
+    from .models import RevokedAccessToken
+
+    RevokedAccessToken.objects.update_or_create(
+        jti=token["jti"], defaults={"expires_at": expires_at}
+    )
+    RevokedAccessToken.objects.filter(expires_at__lte=timezone.now()).delete()
+    cache.set(f"{ACCESS_DENYLIST_CACHE_PREFIX}{token['jti']}", True, timeout=ttl)
 
 
 def is_access_token_denylisted(token):
-    return bool(cache.get(f"{ACCESS_DENYLIST_CACHE_PREFIX}{token['jti']}"))
+    key = f"{ACCESS_DENYLIST_CACHE_PREFIX}{token['jti']}"
+    if cache.get(key):
+        return True
+
+    from .models import RevokedAccessToken
+
+    if not RevokedAccessToken.objects.filter(jti=token["jti"]).exists():
+        return False
+    ttl = int(token["exp"] - time.time())
+    if ttl > 0:
+        cache.set(key, True, timeout=ttl)
+    return True
 
 
 def revoke_refresh_tokens(user):
