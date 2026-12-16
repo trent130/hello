@@ -1,5 +1,3 @@
-from functools import partial
-
 from .serializers import (
     FavoriteSerializer,
     InquirySerializer,
@@ -23,14 +21,26 @@ from django.shortcuts import get_object_or_404
 from django.db import IntegrityError, transaction
 from django.db import models
 from django.utils import timezone
-from django.core.mail import send_mail
 from .permissions import CanManageListings, IsApprovedProvider, IsStaff
-from .notifications import queue_push_notification
+from .notifications import queue_notification_email, queue_push_notification
 
 PROPERTY_PREFETCHES = (
     "images",
     "features",
 )
+
+
+def filter_visible_properties(queryset, user):
+    """Apply the listing visibility rule shared by detail and favorite views.
+
+    Staff see every listing; providers with listing-management rights see
+    published listings plus their own; everyone else sees published listings.
+    """
+    if user.is_authenticated and user.is_staff:
+        return queryset
+    if user.is_authenticated and user.can_manage_listings:
+        return queryset.filter(models.Q(moderation_status="published") | models.Q(created_by=user))
+    return queryset.filter(moderation_status="published")
 
 
 # property views
@@ -96,16 +106,7 @@ class PropertyDetailView(generics.RetrieveUpdateDestroyAPIView):
     lookup_field = "slug"
 
     def get_queryset(self):
-        queryset = super().get_queryset()
-        user = self.request.user
-        if user.is_authenticated and user.is_staff:
-            # Moderators must be able to inspect listings pending review.
-            return queryset
-        if user.is_authenticated and user.can_manage_listings:
-            return queryset.filter(
-                models.Q(moderation_status="published") | models.Q(created_by=user)
-            )
-        return queryset.filter(moderation_status="published")
+        return filter_visible_properties(super().get_queryset(), self.request.user)
 
     def perform_update(self, serializer):
         if self.request.user.is_staff:
@@ -187,8 +188,9 @@ class FavoriteListView(generics.ListAPIView):
     serializer_class = FavoriteSerializer
 
     def get_queryset(self):
+        visible_properties = filter_visible_properties(Property.objects.all(), self.request.user)
         return (
-            Favorite.objects.filter(user=self.request.user)
+            Favorite.objects.filter(user=self.request.user, property__in=visible_properties)
             .select_related("property__created_by")
             .prefetch_related(
                 "property__images",
@@ -223,15 +225,10 @@ class InquiryCreateView(generics.CreateAPIView):
                     user=property_instance.created_by,
                     message=message,
                 )
-                transaction.on_commit(
-                    partial(
-                        send_mail,
-                        subject=f"New inquiry for {property_instance.title}",
-                        message=f"A seeker sent a new {inquiry.inquiry_type} request.",
-                        from_email=None,
-                        recipient_list=[property_instance.created_by.email],
-                        fail_silently=True,
-                    )
+                queue_notification_email(
+                    subject=f"New inquiry for {property_instance.title}",
+                    message=f"A seeker sent a new {inquiry.inquiry_type} request.",
+                    recipient_list=[property_instance.created_by.email],
                 )
                 queue_push_notification(property_instance.created_by, message)
         return Response(self.get_serializer(inquiry).data, status=status.HTTP_201_CREATED)
@@ -275,16 +272,10 @@ class ProviderInquiryUpdateView(generics.UpdateAPIView):
             user=inquiry.seeker,
             message=message,
         )
-        transaction.on_commit(
-            partial(
-                send_mail,
-                subject=f"Update on your inquiry for {inquiry.property.title}",
-                message=inquiry.provider_response
-                or f"Your inquiry status is now {inquiry.status}.",
-                from_email=None,
-                recipient_list=[inquiry.seeker.email],
-                fail_silently=True,
-            )
+        queue_notification_email(
+            subject=f"Update on your inquiry for {inquiry.property.title}",
+            message=inquiry.provider_response or f"Your inquiry status is now {inquiry.status}.",
+            recipient_list=[inquiry.seeker.email],
         )
         queue_push_notification(inquiry.seeker, message)
 
@@ -333,15 +324,10 @@ class PropertyOfferCreateView(generics.CreateAPIView):
                 user=property_instance.created_by,
                 message=message,
             )
-            transaction.on_commit(
-                partial(
-                    send_mail,
-                    subject=f"New {offer.offer_type} for {property_instance.title}",
-                    message=f"A seeker submitted {offer.amount} {offer.currency}.",
-                    from_email=None,
-                    recipient_list=[property_instance.created_by.email],
-                    fail_silently=True,
-                )
+            queue_notification_email(
+                subject=f"New {offer.offer_type} for {property_instance.title}",
+                message=f"A seeker submitted {offer.amount} {offer.currency}.",
+                recipient_list=[property_instance.created_by.email],
             )
             queue_push_notification(property_instance.created_by, message)
         return Response(self.get_serializer(offer).data, status=status.HTTP_201_CREATED)
@@ -460,15 +446,10 @@ class ProviderOfferUpdateView(generics.UpdateAPIView):
                 user=offer.seeker,
                 message=message,
             )
-            transaction.on_commit(
-                partial(
-                    send_mail,
-                    subject=f"Offer update for {property_instance.title}",
-                    message=offer.provider_response or f"Your offer was {offer.status}.",
-                    from_email=None,
-                    recipient_list=[offer.seeker.email],
-                    fail_silently=True,
-                )
+            queue_notification_email(
+                subject=f"Offer update for {property_instance.title}",
+                message=offer.provider_response or f"Your offer was {offer.status}.",
+                recipient_list=[offer.seeker.email],
             )
             queue_push_notification(offer.seeker, message)
         return Response(PropertyOfferSerializer(offer, context={"request": request}).data)

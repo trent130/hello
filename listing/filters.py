@@ -1,5 +1,22 @@
+from datetime import date
+
 import django_filters
+from django.core.validators import MinValueValidator
+
 from .models import Property
+
+# SQLite converts aware datetimes to the configured timezone before binding
+# them. A year-0001 date underflows that conversion (OverflowError), so
+# user-supplied filter dates are bounded to a range the database can represent.
+MIN_LISTED_DATE = date(1900, 1, 1)
+
+
+class ListedAtDateFilter(django_filters.DateFilter):
+    """Date filter that rejects dates before MIN_LISTED_DATE with a 400."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("validators", [MinValueValidator(MIN_LISTED_DATE)])
+        super().__init__(*args, **kwargs)
 
 
 class PropertyFilter(django_filters.FilterSet):
@@ -18,8 +35,8 @@ class PropertyFilter(django_filters.FilterSet):
     min_bathrooms = django_filters.NumberFilter(field_name="bathrooms", lookup_expr="gte")
     min_price = django_filters.NumberFilter(field_name="price", lookup_expr="gte")
     max_price = django_filters.NumberFilter(field_name="price", lookup_expr="lte")
-    listed_after = django_filters.DateFilter(field_name="listed_at", lookup_expr="gte")
-    listed_before = django_filters.DateFilter(field_name="listed_at", lookup_expr="lte")
+    listed_after = ListedAtDateFilter(field_name="listed_at", lookup_expr="gte")
+    listed_before = ListedAtDateFilter(field_name="listed_at", lookup_expr="lte")
 
     class Meta:
         model = Property

@@ -106,6 +106,13 @@ class PropertySerializer(serializers.ModelSerializer):
             "is_featured",
         ]
 
+    def validate_title(self, value):
+        # The title is interpolated into email Subjects; CR/LF would make the
+        # SMTP backend reject the header.
+        if "\r" in value or "\n" in value:
+            raise serializers.ValidationError("The title must not contain line breaks.")
+        return value
+
     def validate_images(self, value):
         if len(value) > 20:
             raise serializers.ValidationError("A listing may contain at most 20 images.")
