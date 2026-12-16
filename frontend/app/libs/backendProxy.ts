@@ -15,11 +15,36 @@ const HOP_BY_HOP_HEADERS = [
   "upgrade",
 ];
 
+// Never forward client-supplied forwarding headers: Django would trust them
+// for throttle identity, TLS detection and host checks when configured to.
+const UNTRUSTED_FORWARDING_HEADERS = [
+  "forwarded",
+  "x-forwarded-for",
+  "x-forwarded-host",
+  "x-forwarded-proto",
+  "x-real-ip",
+];
+
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const MAX_REDIRECTS = 2;
 
 function isBackendOrigin(url: URL): boolean {
   return url.origin === API_URL_ORIGIN;
+}
+
+/**
+ * Whether `value` (an Origin or Referer URL) addresses `host` (the raw Host
+ * header). Hosts are compared, not origins: NextURL normalises 127.0.0.1 and
+ * ::1 to "localhost", so `request.nextUrl.origin` does not match what the
+ * browser sent.
+ */
+function isSameOrigin(value: string | null, host: string | null): boolean {
+  if (!value || !host) return false;
+  try {
+    return new URL(value).host.toLowerCase() === new URL(`http://${host}`).host.toLowerCase();
+  } catch {
+    return false;
+  }
 }
 
 function toClientResponse(response: Response, requestMethod: string): Response {
@@ -56,10 +81,16 @@ export async function proxyToBackend(request: NextRequest): Promise<Response> {
     .split(",")
     .map((token) => token.trim().toLowerCase())
     .filter(Boolean);
-  [...HOP_BY_HOP_HEADERS, ...connectionTokens].forEach((header) => headers.delete(header));
-  // Django's CSRF origin check compares Origin with the Host it sees.
-  if (headers.has("origin")) headers.set("origin", API_ORIGIN);
-  if (headers.has("referer")) headers.set("referer", `${API_ORIGIN}/`);
+  [...HOP_BY_HOP_HEADERS, ...UNTRUSTED_FORWARDING_HEADERS, ...connectionTokens].forEach((header) =>
+    headers.delete(header)
+  );
+  // Django's CSRF origin check compares Origin with the Host it sees. Rewrite
+  // only the browser's own origin for this frontend; a foreign Origin must
+  // reach Django unchanged so that it is rejected. The Host header is read
+  // before it is dropped and is not normalised, unlike NextURL.
+  const frontendHost = request.headers.get("host");
+  if (isSameOrigin(headers.get("origin"), frontendHost)) headers.set("origin", API_ORIGIN);
+  if (isSameOrigin(headers.get("referer"), frontendHost)) headers.set("referer", `${API_ORIGIN}/`);
 
   let method = request.method;
   let body: ArrayBuffer | undefined = ["GET", "HEAD"].includes(method)

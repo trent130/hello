@@ -4,9 +4,12 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import CustomUser, ProviderApplication
 
@@ -19,6 +22,10 @@ class CustomUserSerializer(serializers.ModelSerializer):
     password = serializers.CharField(
         write_only=True, trim_whitespace=False, max_length=MAX_PASSWORD_LENGTH
     )
+    # Declared explicitly so ModelSerializer does not attach the model's
+    # UniqueValidator: a duplicate email must not produce an enumerating
+    # field-level error (see validate()).
+    email = serializers.EmailField(max_length=254)
 
     class Meta:
         model = CustomUser
@@ -34,13 +41,20 @@ class CustomUserSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "user_type", "provider_status"]
 
-    def validate_email(self, value):
-        email = CustomUser.objects.normalize_email(value.strip())
-        # The model's unique constraint is case-sensitive; one mailbox must
-        # map to one account ("User@Example.com" == "user@example.com").
+    def validate(self, attrs):
+        email = CustomUser.objects.normalize_email(attrs["email"].strip())
+        attrs["email"] = email
+        # One generic answer for a duplicate address: a field-level or
+        # "already exists" error lets anyone test which emails have an account.
+        # Keeping the check here (not on the email field) also means an
+        # incomplete body is answered identically for known and unknown
+        # addresses. The model's unique constraint is case-sensitive, so
+        # compare case-insensitively ("User@Example.com" == "user@example.com").
         if CustomUser.objects.filter(email__iexact=email).exists():
-            raise serializers.ValidationError("A user with that email already exists.")
-        return email
+            raise serializers.ValidationError(
+                {"detail": "Registration could not be completed with those details."}
+            )
+        return attrs
 
     def validate_password(self, value):
         candidate = CustomUser(
@@ -57,7 +71,15 @@ class CustomUserSerializer(serializers.ModelSerializer):
         validated_data["email"] = CustomUser.objects.normalize_email(validated_data["email"])
         user = CustomUser(**validated_data)
         user.set_password(password)
-        user.save()
+        try:
+            with transaction.atomic():
+                user.save()
+        except IntegrityError as exc:
+            # Lost a race with another registration for the same address or
+            # username: answer like any other duplicate, never with the field.
+            raise serializers.ValidationError(
+                {"detail": "Registration could not be completed with those details."}
+            ) from exc
         return user
 
 
@@ -96,6 +118,21 @@ class ProviderApplicationReviewSerializer(serializers.Serializer):
 
     status = serializers.ChoiceField(choices=["approved", "rejected"])
     review_notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class _ClaimedRefreshToken(RefreshToken):
+    """Refresh token whose rotation claim was already taken atomically."""
+
+    def check_blacklist(self):
+        # claim_refresh_token() proved this jti was not blacklisted and inserted
+        # the BlacklistedToken row; checking again would reject the winner.
+        return None
+
+
+class RefreshRotationSerializer(TokenRefreshSerializer):
+    """Rotate a refresh token that ``claim_refresh_token`` has already won."""
+
+    token_class = _ClaimedRefreshToken
 
 
 class LoginSerializer(serializers.Serializer):  # Use Serializer instead of ModelSerializer

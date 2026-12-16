@@ -134,14 +134,18 @@ RENDERER_CLASSES = ["rest_framework.renderers.JSONRenderer"]
 if DEBUG:
     RENDERER_CLASSES.append("rest_framework.renderers.BrowsableAPIRenderer")
 
-_raw_num_proxies = config("NUM_PROXIES", default="").strip()
+# Trusted reverse proxies in front of the app, used for client-IP throttling.
+# 0 (the default) trusts no proxy, so DRF keys throttles on REMOTE_ADDR and
+# ignores client-supplied X-Forwarded-For. Set it only to the exact number of
+# proxies that overwrite (not append to) the header.
+_raw_num_proxies = config("NUM_PROXIES", default="0").strip()
 if _raw_num_proxies:
     try:
         NUM_PROXIES = int(_raw_num_proxies)
     except ValueError as exc:
         raise ImproperlyConfigured("NUM_PROXIES must be an integer.") from exc
 else:
-    NUM_PROXIES = None
+    NUM_PROXIES = 0
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

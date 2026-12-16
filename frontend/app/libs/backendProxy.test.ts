@@ -29,12 +29,14 @@ async function loadProxy() {
 
 function makeRequest(
   url: string,
-  init?: { method?: string; headers?: HeadersInit }
+  init?: { method?: string; headers?: HeadersInit; nextUrl?: string }
 ): NextRequest {
+  const headers = new Headers(init?.headers);
+  if (!headers.has("host")) headers.set("host", new URL(url).host);
   return {
     method: init?.method ?? "GET",
-    nextUrl: new URL(url),
-    headers: new Headers(init?.headers),
+    nextUrl: new URL(init?.nextUrl ?? url),
+    headers,
     arrayBuffer: async () => new ArrayBuffer(0),
   } as unknown as NextRequest;
 }
@@ -87,6 +89,97 @@ describe("proxyToBackend", () => {
 
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({ detail: "The backend is not reachable." });
+  });
+
+  it("does not forward client-supplied forwarding headers", async () => {
+    const { calls } = mockFetchSequence([jsonResponse({ ok: true })]);
+    const proxyToBackend = await loadProxy();
+
+    await proxyToBackend(
+      makeRequest("http://localhost:3458/django/user/get_csrf_token/", {
+        headers: {
+          forwarded: "for=203.0.113.7;proto=https",
+          "x-forwarded-for": "203.0.113.7",
+          "x-forwarded-host": "evil.example",
+          "x-forwarded-proto": "https",
+          "x-real-ip": "203.0.113.7",
+          "x-keep": "yes",
+        },
+      })
+    );
+
+    const forwarded = calls[0][1]?.headers as Headers;
+    for (const header of [
+      "forwarded",
+      "x-forwarded-for",
+      "x-forwarded-host",
+      "x-forwarded-proto",
+      "x-real-ip",
+    ]) {
+      expect(forwarded.get(header)).toBeNull();
+    }
+    expect(forwarded.get("x-keep")).toBe("yes");
+  });
+
+  it("rewrites a same-origin Origin and Referer to the API origin", async () => {
+    const { calls } = mockFetchSequence([jsonResponse({ ok: true })]);
+    const proxyToBackend = await loadProxy();
+
+    await proxyToBackend(
+      makeRequest("http://localhost:3458/django/user/logout/", {
+        method: "POST",
+        headers: {
+          origin: "http://localhost:3458",
+          referer: "http://localhost:3458/account/",
+        },
+      })
+    );
+
+    const forwarded = calls[0][1]?.headers as Headers;
+    expect(forwarded.get("origin")).toBe("http://127.0.0.1:8000");
+    expect(forwarded.get("referer")).toBe("http://127.0.0.1:8000/");
+  });
+
+  it("rewrites Origin for a 127.0.0.1 frontend even though NextURL normalises it to localhost", async () => {
+    const { calls } = mockFetchSequence([jsonResponse({ ok: true })]);
+    const proxyToBackend = await loadProxy();
+
+    await proxyToBackend(
+      makeRequest("http://127.0.0.1:3110/django/user/logout/", {
+        method: "POST",
+        // Next's NextURL turns 127.0.0.1 into localhost; the browser's
+        // Origin and the Host header keep the address the user typed.
+        nextUrl: "http://localhost:3110/django/user/logout/",
+        headers: {
+          host: "127.0.0.1:3110",
+          origin: "http://127.0.0.1:3110",
+          referer: "http://127.0.0.1:3110/account/",
+        },
+      })
+    );
+
+    const forwarded = calls[0][1]?.headers as Headers;
+    expect(forwarded.get("origin")).toBe("http://127.0.0.1:8000");
+    expect(forwarded.get("referer")).toBe("http://127.0.0.1:8000/");
+  });
+
+  it("passes a foreign Origin and Referer through unmodified", async () => {
+    const { calls } = mockFetchSequence([jsonResponse({ ok: true })]);
+    const proxyToBackend = await loadProxy();
+
+    await proxyToBackend(
+      makeRequest("http://localhost:3458/django/user/logout/", {
+        method: "POST",
+        headers: {
+          origin: "http://evil.example",
+          referer: "http://evil.example/attack",
+        },
+      })
+    );
+
+    const forwarded = calls[0][1]?.headers as Headers;
+    expect(forwarded.get("origin")).toBe("http://evil.example");
+    expect(forwarded.get("referer")).toBe("http://evil.example/attack");
   });
 
   it("strips headers named in the Connection header", async () => {

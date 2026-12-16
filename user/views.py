@@ -6,7 +6,6 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError, InvalidToken
 from django.conf import settings
@@ -20,7 +19,12 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
-from .authentication import denylist_access_token, enforce_csrf, revoke_refresh_tokens
+from .authentication import (
+    claim_refresh_token,
+    denylist_access_token,
+    enforce_csrf,
+    revoke_refresh_tokens,
+)
 from .models import CustomUser, ProviderApplication
 from .serializers import (
     CustomUserSerializer,
@@ -30,6 +34,7 @@ from .serializers import (
     PasswordResetRequestSerializer,
     ProviderApplicationReviewSerializer,
     ProviderApplicationSerializer,
+    RefreshRotationSerializer,
 )
 
 logger = logging.getLogger(__name__)
@@ -170,16 +175,26 @@ def check_authentification(request):
 @permission_classes([permissions.AllowAny])
 def logout_view(request):
     enforce_csrf(request)
+    user = request.user if request.user and request.user.is_authenticated else None
     raw_access = request.COOKIES.get(settings.AUTH_ACCESS_COOKIE)
     if raw_access:
         # The access token is stateless; revoke its jti until it expires.
         denylist_access_token(raw_access)
+    authorization = request.META.get("HTTP_AUTHORIZATION", "")
+    scheme, _, bearer = authorization.partition(" ")
+    if scheme.lower() == "bearer" and bearer.strip():
+        denylist_access_token(bearer.strip())
     raw_refresh = request.COOKIES.get(settings.AUTH_REFRESH_COOKIE)
     if raw_refresh:
         try:
             RefreshToken(raw_refresh).blacklist()
         except TokenError:
             pass
+    if user is not None:
+        # The refresh cookie is path-scoped to the refresh endpoint, so a
+        # browser never sends it here. Revoke every session for this user
+        # instead of relying on the cookie.
+        revoke_refresh_tokens(user)
     logout(request)
     response = Response({"message": "Logged out"}, status=status.HTTP_200_OK)
     response.delete_cookie(settings.SESSION_COOKIE_NAME)
@@ -236,7 +251,10 @@ class CookieTokenRefreshView(generics.GenericAPIView):
                 {"detail": "Refresh token is required."}, status=status.HTTP_401_UNAUTHORIZED
             )
         try:
-            serializer = TokenRefreshSerializer(data={"refresh": raw_refresh})
+            # Exactly one concurrent request can claim a given refresh token;
+            # the rest get 401 instead of minting parallel token chains.
+            claim_refresh_token(raw_refresh)
+            serializer = RefreshRotationSerializer(data={"refresh": raw_refresh})
             serializer.is_valid(raise_exception=True)
             tokens = serializer.validated_data
             response = Response({"message": "Token refreshed."}, status=status.HTTP_200_OK)

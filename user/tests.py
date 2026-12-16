@@ -1,4 +1,5 @@
 import re
+import threading
 from datetime import timedelta
 
 from django.conf import settings
@@ -6,8 +7,8 @@ from django.contrib import admin
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
 from django.core import mail
 from django.core.cache import cache
-from django.db import IntegrityError, transaction
-from django.test import RequestFactory, TestCase, override_settings
+from django.db import IntegrityError, connections, transaction
+from django.test import RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -248,6 +249,7 @@ class ProviderApplicationApiTest(TestCase):
 
 class RegistrationApiTest(TestCase):
     def setUp(self):
+        cache.clear()
         self.client = APIClient(enforce_csrf_checks=True)
 
     def register(self, **overrides):
@@ -274,7 +276,7 @@ class RegistrationApiTest(TestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("password", response.data)
 
-    def test_registration_reports_a_duplicate_email_on_the_email_field(self):
+    def test_registration_hides_a_duplicate_email_behind_a_generic_error(self):
         CustomUser.objects.create_user(
             username="existing",
             email="taken@example.com",
@@ -284,7 +286,38 @@ class RegistrationApiTest(TestCase):
         response = self.register(email="taken@example.com")
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("email", response.data)
+        self.assertNotIn("email", response.data)
+        self.assertNotIn("already exists", str(response.data).lower())
+        self.assertEqual(CustomUser.objects.filter(email="taken@example.com").count(), 1)
+
+    def test_incomplete_registration_probe_is_identical_for_known_and_unknown_email(self):
+        CustomUser.objects.create_user(
+            username="probe-existing",
+            email="probe-known@example.com",
+            password="password123",
+        )
+        self.client.get("/user/get_csrf_token/")
+        csrf = self.client.cookies[settings.CSRF_COOKIE_NAME].value
+
+        def probe(email):
+            return self.client.post(
+                "/user/api/v1/auth/register/",
+                {
+                    "email": email,
+                    "first_name": "QA",
+                    "last_name": "Probe",
+                    "password": "Str0ng-Passw0rd!x",
+                },
+                format="json",
+                HTTP_X_CSRFTOKEN=csrf,
+            )
+
+        known = probe("probe-known@example.com")
+        unknown = probe("probe-unknown@example.com")
+
+        self.assertEqual(known.status_code, unknown.status_code)
+        self.assertEqual(known.data, unknown.data)
+        self.assertNotIn("email", known.data)
 
     def test_successful_registration_creates_only_the_user(self):
         response = self.register()
@@ -533,7 +566,7 @@ class EmailCaseInsensitivityTest(TestCase):
         response = self.register("taken@example.com")
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("email", response.data)
+        self.assertNotIn("email", response.data)
 
     def test_login_accepts_a_case_variant(self):
         CustomUser.objects.create_user(
@@ -835,3 +868,143 @@ class EmailDuplicatesCommandTest(TestCase):
         self.assertEqual(self.conflict_a.email, "Mixed@Example.com")
         self.assertEqual(self.conflict_b.email, "mixed@example.com")
         self.assertIn("1 conflict group(s)", output)
+
+
+class LoginThrottleIdentityTest(TestCase):
+    """vuln-0002: a client-supplied X-Forwarded-For must not pick the bucket.
+
+    Runs against the real configured NUM_PROXIES (0 in the shipped default),
+    so a regression to ``None`` - which trusts XFF - fails this test.
+    """
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient(enforce_csrf_checks=True)
+
+    def test_rotating_x_forwarded_for_still_hits_the_login_throttle(self):
+        statuses = []
+        for attempt in range(6):
+            response = self.client.post(
+                "/user/api/v1/auth/login/",
+                {"email": "throttle@example.com", "password": "wrong-password"},
+                format="json",
+                HTTP_X_CSRFTOKEN=csrf_token(self.client),
+                HTTP_X_FORWARDED_FOR=f"203.0.113.{attempt + 1}",
+            )
+            statuses.append(response.status_code)
+
+        self.assertEqual(statuses[:5], [status.HTTP_400_BAD_REQUEST] * 5)
+        self.assertEqual(statuses[5], status.HTTP_429_TOO_MANY_REQUESTS)
+
+
+class LogoutRefreshRevocationTest(TestCase):
+    """vuln-0003: logout revokes refresh tokens without the path-scoped cookie."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient(enforce_csrf_checks=True)
+        self.user = CustomUser.objects.create_user(
+            username="logout-user", email="logout@example.com", password="password123"
+        )
+
+    def test_logout_without_refresh_cookie_revokes_outstanding_refresh_tokens(self):
+        self.assertEqual(
+            login(self.client, "logout@example.com", "password123").status_code, 200
+        )
+        refresh = self.client.cookies[settings.AUTH_REFRESH_COOKIE].value
+        # A browser never sends the path-scoped refresh cookie to /user/logout/.
+        del self.client.cookies[settings.AUTH_REFRESH_COOKIE]
+
+        response = self.client.post("/user/logout/", HTTP_X_CSRFTOKEN=csrf_token(self.client))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.client.cookies[settings.AUTH_REFRESH_COOKIE] = refresh
+        replay = self.client.post(
+            "/user/api/v1/auth/refresh/", HTTP_X_CSRFTOKEN=csrf_token(self.client)
+        )
+        self.assertEqual(replay.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_bearer_logout_revokes_the_presented_access_token_and_refresh_tokens(self):
+        self.assertEqual(
+            login(self.client, "logout@example.com", "password123").status_code, 200
+        )
+        access = self.client.cookies[settings.AUTH_ACCESS_COOKIE].value
+        refresh = self.client.cookies[settings.AUTH_REFRESH_COOKIE].value
+
+        response = self.client.post(
+            "/user/logout/",
+            HTTP_AUTHORIZATION=f"Bearer {access}",
+            HTTP_X_CSRFTOKEN=csrf_token(self.client),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        replay_access = self.client.get(
+            "/user/api/v1/auth/me/", HTTP_AUTHORIZATION=f"Bearer {access}"
+        )
+        self.assertEqual(replay_access.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.client.cookies[settings.AUTH_REFRESH_COOKIE] = refresh
+        replay_refresh = self.client.post(
+            "/user/api/v1/auth/refresh/", HTTP_X_CSRFTOKEN=csrf_token(self.client)
+        )
+        self.assertEqual(replay_refresh.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class RefreshRotationConcurrencyTest(TransactionTestCase):
+    """vuln-0004: one refresh token rotates exactly once under concurrency."""
+
+    def setUp(self):
+        cache.clear()
+        self.user = CustomUser.objects.create_user(
+            username="race-user", email="race@example.com", password="password123"
+        )
+        self.login_client = APIClient(enforce_csrf_checks=True)
+        self.assertEqual(
+            login(self.login_client, "race@example.com", "password123").status_code, 200
+        )
+        self.refresh = self.login_client.cookies[settings.AUTH_REFRESH_COOKIE].value
+        self.csrf = csrf_token(self.login_client)
+
+    def test_concurrent_refresh_of_one_token_has_exactly_one_winner(self):
+        workers = 6
+        barrier = threading.Barrier(workers, timeout=10)
+        results = []
+        errors = []
+
+        def refresh_once():
+            client = APIClient(enforce_csrf_checks=True)
+            client.cookies[settings.CSRF_COOKIE_NAME] = self.csrf
+            client.cookies[settings.AUTH_REFRESH_COOKIE] = self.refresh
+            try:
+                barrier.wait()
+                response = client.post(
+                    "/user/api/v1/auth/refresh/", HTTP_X_CSRFTOKEN=self.csrf
+                )
+                rotated = response.cookies.get(settings.AUTH_REFRESH_COOKIE)
+                results.append((response.status_code, rotated.value if rotated else None))
+            except Exception as exc:  # noqa: BLE001 - reported in the main thread
+                errors.append(exc)
+            finally:
+                connections.close_all()
+
+        threads = [threading.Thread(target=refresh_once) for _ in range(workers)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        self.assertEqual(errors, [])
+        statuses = [status_code for status_code, _ in results]
+        self.assertEqual(statuses.count(200), 1)
+        self.assertEqual(statuses.count(401), workers - 1)
+        winner = next(token for status_code, token in results if status_code == 200)
+        self.assertIsNotNone(winner)
+
+        client = APIClient(enforce_csrf_checks=True)
+        client.cookies[settings.CSRF_COOKIE_NAME] = self.csrf
+        client.cookies[settings.AUTH_REFRESH_COOKIE] = self.refresh
+        replay = client.post("/user/api/v1/auth/refresh/", HTTP_X_CSRFTOKEN=self.csrf)
+        self.assertEqual(replay.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        client.cookies[settings.AUTH_REFRESH_COOKIE] = winner
+        follow_up = client.post("/user/api/v1/auth/refresh/", HTTP_X_CSRFTOKEN=self.csrf)
+        self.assertEqual(follow_up.status_code, status.HTTP_200_OK)
