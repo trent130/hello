@@ -80,7 +80,11 @@ renames cookies, so existing sessions are invalidated once - users log in again.
   VPN/bastion (for example `10.0.0.0/8,fd00::/8`). Every `/admin/` request from
   another address gets 403; an invalid entry fails closed and is logged.
   `REMOTE_ADDR` is what is checked, so behind a proxy make sure it carries the
-  real client address or allowlist the proxy network.
+  real client address. The Next.js frontend proxy only forwards allowlisted API
+  paths (`/api/v1/`, `/user/`, `/payment/`, `/health/`, `/media/`) and never
+  `/admin/`, `/api/schema/` or `/api/docs/`; do not allowlist the frontend proxy
+  network for admin access - reach `/admin/` directly from the VPN/bastion or a
+  separate admin hostname.
 - **And/or rate-limit it at the edge** (Cloudflare/Caddy/nginx) if it must be
   reachable more broadly. Django-level throttling alone is weak against
   distributed attempts.

@@ -213,4 +213,86 @@ describe("proxyToBackend", () => {
     expect(response.status).toBe(200);
     expect(response.body).toBeNull();
   });
+
+  it.each([
+    ["/django/api/v1/listings/?page=2&search=a%20b", "http://127.0.0.1:8000/api/v1/listings/?page=2&search=a%20b"],
+    ["/django/user/get_csrf_token/", "http://127.0.0.1:8000/user/get_csrf_token/"],
+    ["/django/payment/intents/", "http://127.0.0.1:8000/payment/intents/"],
+    ["/django/health/", "http://127.0.0.1:8000/health/"],
+    ["/django/media/photo.jpg", "http://127.0.0.1:8000/media/photo.jpg"],
+  ])("forwards the allowlisted path %s unchanged", async (path, expected) => {
+    const { calls } = mockFetchSequence([jsonResponse({ ok: true })]);
+    const proxyToBackend = await loadProxy();
+
+    const response = await proxyToBackend(makeRequest(`http://localhost:3458${path}`));
+
+    expect(response.status).toBe(200);
+    expect(calls).toHaveLength(1);
+    expect(String(calls[0][0])).toBe(expected);
+  });
+
+  it.each([
+    "/django/admin/",
+    "/django/admin/login/",
+    "/django/api/schema/",
+    "/django/api/docs/",
+    "/django/static/admin/css/base.css",
+    "/django/nonexistent-xyz/",
+  ])("returns 404 without contacting Django for %s", async (path) => {
+    const { calls } = mockFetchSequence([]);
+    const proxyToBackend = await loadProxy();
+
+    const response = await proxyToBackend(makeRequest(`http://localhost:3458${path}`));
+
+    expect(response.status).toBe(404);
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each([
+    "/django/%2e%2e/admin/",
+    "/django/%2E%2E/admin/",
+    "/django/..%2fadmin/",
+    "/django/%2e%2e%2fadmin/",
+    "/django/..%5cadmin/",
+    "/django/%2e%2e%5cadmin/",
+    "/django/..\\admin/",
+    "/django/user\\..\\admin/",
+    "/django/user/..%2f..%2fadmin/",
+  ])("rejects encoded traversal without fetching an admin path for %s", async (path) => {
+    const { calls } = mockFetchSequence([]);
+    const proxyToBackend = await loadProxy();
+
+    const response = await proxyToBackend(makeRequest(`http://localhost:3458${path}`));
+
+    expect(response.status).toBe(404);
+    expect(calls).toHaveLength(0);
+    expect(calls.some(([input]) => String(input).includes("/admin/"))).toBe(false);
+  });
+
+  it("does not follow a backend redirect to a non-allowlisted path", async () => {
+    const { calls } = mockFetchSequence([
+      new Response(null, { status: 302, headers: { location: "/admin/login/?next=/admin/" } }),
+    ]);
+    const proxyToBackend = await loadProxy();
+
+    const response = await proxyToBackend(makeRequest("http://localhost:3458/django/user/login/"));
+
+    expect(response.status).toBe(302);
+    expect(calls).toHaveLength(1);
+    expect(String(calls[0][0])).toBe("http://127.0.0.1:8000/user/login/");
+    expect(calls.some(([input]) => String(input).includes("/admin/"))).toBe(false);
+  });
+
+  it("does not follow a redirect whose target escapes the allowlist after decoding", async () => {
+    const { calls } = mockFetchSequence([
+      new Response(null, { status: 302, headers: { location: "/user/..%2fadmin/" } }),
+    ]);
+    const proxyToBackend = await loadProxy();
+
+    const response = await proxyToBackend(makeRequest("http://localhost:3458/django/user/login/"));
+
+    expect(response.status).toBe(302);
+    expect(calls).toHaveLength(1);
+    expect(calls.some(([input]) => String(input).includes("/admin/"))).toBe(false);
+  });
 });

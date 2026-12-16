@@ -28,6 +28,35 @@ const UNTRUSTED_FORWARDING_HEADERS = [
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const MAX_REDIRECTS = 2;
 
+// Only the API surface the UI uses is reachable through this proxy. Admin,
+// schema, docs, static files and anything else stay on the backend network.
+const ALLOWED_BACKEND_PREFIXES = ["/api/v1/", "/user/", "/payment/", "/health/", "/media/"];
+
+function notFound(): Response {
+  return new Response(null, { status: 404 });
+}
+
+/**
+ * Allowlist check on a URL pathname (already dot-normalised by URL parsing).
+ * Percent escapes are decoded too because Django's PATH_INFO is decoded:
+ * `/user/..%2fadmin/` must not pass as `/user/...`. Dot segments that only
+ * appear after decoding are rejected rather than resolved.
+ */
+function isAllowedBackendPath(pathname: string): boolean {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return false;
+  }
+  const hasDotSegment = decoded
+    .replace(/\\/g, "/")
+    .split("/")
+    .some((segment) => segment === "." || segment === "..");
+  if (hasDotSegment) return false;
+  return ALLOWED_BACKEND_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
 function isBackendOrigin(url: URL): boolean {
   return url.origin === API_URL_ORIGIN;
 }
@@ -65,13 +94,24 @@ function toClientResponse(response: Response, requestMethod: string): Response {
 }
 
 /**
- * Same-origin proxy to Django. Forwards the path exactly as received (including
- * trailing slashes), follows only backend-origin redirects, and never leaks an
- * upstream error as a 500.
+ * Same-origin proxy to Django. Forwards allowlisted API paths exactly as
+ * received (including trailing slashes), follows only backend-origin redirects
+ * that stay inside the API surface, and never leaks an upstream error as a 500.
  */
 export async function proxyToBackend(request: NextRequest): Promise<Response> {
   const pathname = request.nextUrl.pathname;
   const backendPath = pathname.startsWith("/django") ? pathname.slice("/django".length) : pathname;
+
+  let target: URL;
+  try {
+    target = new URL(`${API_ORIGIN}${backendPath}${request.nextUrl.search}`);
+  } catch {
+    return notFound();
+  }
+  // Check the final normalised path, never the raw request string.
+  if (!isAllowedBackendPath(target.pathname)) {
+    return notFound();
+  }
 
   const headers = new Headers(request.headers);
   headers.delete("host");
@@ -96,7 +136,6 @@ export async function proxyToBackend(request: NextRequest): Promise<Response> {
   let body: ArrayBuffer | undefined = ["GET", "HEAD"].includes(method)
     ? undefined
     : await request.arrayBuffer();
-  let target = new URL(`${API_ORIGIN}${backendPath}${request.nextUrl.search}`);
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     let response: Response;
@@ -115,8 +154,9 @@ export async function proxyToBackend(request: NextRequest): Promise<Response> {
     }
 
     const nextTarget = new URL(location, target);
-    if (!isBackendOrigin(nextTarget)) {
-      // Do not follow off-origin redirects; hand the 3xx back to the browser.
+    if (!isBackendOrigin(nextTarget) || !isAllowedBackendPath(nextTarget.pathname)) {
+      // Do not follow off-origin redirects or redirects out of the API surface;
+      // hand the 3xx back to the browser.
       return toClientResponse(response, request.method);
     }
 
