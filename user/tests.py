@@ -1,6 +1,7 @@
 import re
 import threading
 from datetime import timedelta
+from unittest import mock
 
 from django.conf import settings
 from django.contrib import admin
@@ -12,10 +13,12 @@ from django.test import RequestFactory, TestCase, TransactionTestCase, override_
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import AccessToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from .admin import CustomUserAdmin
+from .authentication import LOGIN_AT_CLAIM
 from .models import CustomUser, ProviderApplication
+from .throttles import LoginEmailRateThrottle
 
 
 class AuthenticationApiTest(TestCase):
@@ -897,6 +900,153 @@ class LoginThrottleIdentityTest(TestCase):
         self.assertEqual(statuses[5], status.HTTP_429_TOO_MANY_REQUESTS)
 
 
+class _FakeTimer:
+    """Stand-in for ``SimpleRateThrottle.timer`` with a controllable clock."""
+
+    def __init__(self, start):
+        self.now = start
+
+    def __call__(self):
+        return self.now
+
+
+class LoginEmailThrottleTest(TestCase):
+    """R2: the login throttle also follows the account, not only the address."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient(enforce_csrf_checks=True)
+        self.user = CustomUser.objects.create_user(
+            username="email-throttle",
+            email="known@example.com",
+            password="password123",
+        )
+
+    def attempt(
+        self,
+        email,
+        password="wrong-password",
+        remote_addr="127.0.0.1",
+        forwarded_for=None,
+    ):
+        return self.client.post(
+            "/user/api/v1/auth/login/",
+            {"email": email, "password": password},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf_token(self.client),
+            REMOTE_ADDR=remote_addr,
+            HTTP_X_FORWARDED_FOR=forwarded_for or remote_addr,
+        )
+
+    def login_rate(self, rate):
+        framework = {
+            **settings.REST_FRAMEWORK,
+            "DEFAULT_THROTTLE_RATES": {
+                **settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"],
+                "login_email": rate,
+            },
+        }
+        return override_settings(REST_FRAMEWORK=framework)
+
+    def test_same_account_is_throttled_across_rotating_addresses(self):
+        with self.login_rate("2/minute"):
+            statuses = [
+                self.attempt(
+                    "victim@example.com",
+                    remote_addr=f"198.51.100.{n}",
+                    forwarded_for=f"203.0.113.{n}",
+                ).status_code
+                for n in range(1, 4)
+            ]
+
+        self.assertEqual(
+            statuses,
+            [
+                status.HTTP_400_BAD_REQUEST,
+                status.HTTP_400_BAD_REQUEST,
+                status.HTTP_429_TOO_MANY_REQUESTS,
+            ],
+        )
+
+    def test_different_accounts_have_independent_buckets(self):
+        with self.login_rate("1/minute"):
+            self.assertEqual(
+                self.attempt("first@example.com", remote_addr="192.0.2.1").status_code,
+                status.HTTP_400_BAD_REQUEST,
+            )
+            self.assertEqual(
+                self.attempt("first@example.com", remote_addr="192.0.2.2").status_code,
+                status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+            self.assertEqual(
+                self.attempt("second@example.com", remote_addr="192.0.2.3").status_code,
+                status.HTTP_400_BAD_REQUEST,
+            )
+
+    def test_per_ip_login_throttle_still_applies(self):
+        statuses = [
+            self.attempt(
+                f"user{n}@example.com",
+                remote_addr="192.0.2.50",
+                forwarded_for="192.0.2.50",
+            ).status_code
+            for n in range(6)
+        ]
+
+        self.assertEqual(statuses[:5], [status.HTTP_400_BAD_REQUEST] * 5)
+        self.assertEqual(statuses[5], status.HTTP_429_TOO_MANY_REQUESTS)
+
+    def test_account_throttle_does_not_apply_to_other_endpoints(self):
+        with self.login_rate("1/minute"):
+            self.attempt("only-login@example.com", remote_addr="192.0.2.10")
+            self.assertEqual(
+                self.attempt("only-login@example.com", remote_addr="192.0.2.11").status_code,
+                status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+            response = self.client.post(
+                "/user/api/v1/auth/password/reset/",
+                {"email": "only-login@example.com"},
+                format="json",
+                REMOTE_ADDR="192.0.2.12",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_throttled_response_is_identical_for_registered_and_unknown_email(self):
+        timer = _FakeTimer(1_700_000_000.0)
+        with self.login_rate("1/minute"), mock.patch.object(LoginEmailRateThrottle, "timer", timer):
+            self.attempt("known@example.com", remote_addr="192.0.2.21")
+            registered = self.attempt("known@example.com", remote_addr="192.0.2.22")
+            self.attempt("nobody@example.com", remote_addr="192.0.2.23")
+            unknown = self.attempt("nobody@example.com", remote_addr="192.0.2.24")
+
+        self.assertEqual(registered.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(unknown.status_code, registered.status_code)
+        self.assertEqual(unknown.data, registered.data)
+
+    def test_successful_login_works_again_after_the_throttle_window(self):
+        timer = _FakeTimer(1_700_000_000.0)
+        with self.login_rate("1/minute"), mock.patch.object(LoginEmailRateThrottle, "timer", timer):
+            self.assertEqual(
+                self.attempt("known@example.com", remote_addr="192.0.2.31").status_code,
+                status.HTTP_400_BAD_REQUEST,
+            )
+            self.assertEqual(
+                self.attempt("known@example.com", remote_addr="192.0.2.32").status_code,
+                status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+            timer.now += 61
+
+            response = self.attempt(
+                "known@example.com",
+                password="password123",
+                remote_addr="192.0.2.33",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+
 class LogoutRefreshRevocationTest(TestCase):
     """vuln-0003: logout revokes refresh tokens without the path-scoped cookie."""
 
@@ -1008,3 +1158,80 @@ class RefreshRotationConcurrencyTest(TransactionTestCase):
         client.cookies[settings.AUTH_REFRESH_COOKIE] = winner
         follow_up = client.post("/user/api/v1/auth/refresh/", HTTP_X_CSRFTOKEN=self.csrf)
         self.assertEqual(follow_up.status_code, status.HTTP_200_OK)
+
+
+class _FrozenTime:
+    """Replacement for ``timezone.now`` whose value a test can advance."""
+
+    def __init__(self, start):
+        self.current = start
+
+    def now(self):
+        return self.current
+
+    def advance(self, **delta):
+        self.current += timedelta(**delta)
+
+
+class RefreshAbsoluteLifetimeTest(TestCase):
+    """R1: rotation cannot extend a session past the absolute lifetime."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient(enforce_csrf_checks=True)
+        self.user = CustomUser.objects.create_user(
+            username="absolute-user",
+            email="absolute@example.com",
+            password="password123",
+        )
+
+    def refresh(self, data=None):
+        return self.client.post(
+            "/user/api/v1/auth/refresh/",
+            data or {},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf_token(self.client),
+        )
+
+    def test_rotation_preserves_the_original_login_claim(self):
+        self.assertEqual(login(self.client, "absolute@example.com", "password123").status_code, 200)
+        original = RefreshToken(self.client.cookies[settings.AUTH_REFRESH_COOKIE].value)
+        self.assertIn(LOGIN_AT_CLAIM, original.payload)
+
+        response = self.refresh()
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        rotated = RefreshToken(response.cookies[settings.AUTH_REFRESH_COOKIE].value)
+        self.assertEqual(rotated[LOGIN_AT_CLAIM], original[LOGIN_AT_CLAIM])
+        self.assertNotEqual(rotated["jti"], original["jti"])
+
+    @override_settings(AUTH_REFRESH_ABSOLUTE_LIFETIME=timedelta(minutes=30))
+    def test_refresh_after_the_cap_is_401_and_mints_no_access_token(self):
+        # Start in the past: PyJWT validates `iat`/`exp` against the real
+        # clock, so a frozen clock ahead of real time would make rotated
+        # tokens immature and reject them before the cap check runs.
+        clock = _FrozenTime(timezone.now() - timedelta(hours=2))
+        with (
+            mock.patch("django.utils.timezone.now", new=clock.now),
+            mock.patch("rest_framework_simplejwt.tokens.aware_utcnow", new=clock.now),
+        ):
+            self.assertEqual(
+                login(self.client, "absolute@example.com", "password123").status_code, 200
+            )
+            clock.advance(minutes=1)
+            rotated_response = self.refresh()
+            self.assertEqual(rotated_response.status_code, status.HTTP_200_OK)
+            self.client.cookies[settings.AUTH_REFRESH_COOKIE] = rotated_response.cookies[
+                settings.AUTH_REFRESH_COOKIE
+            ].value
+
+            # 31 minutes after login: inside the rotated token's sliding window
+            # and not blacklisted, but past the absolute cap. The client-sent
+            # login_at must not extend it.
+            clock.advance(minutes=30)
+            denied = self.refresh({"login_at": int(clock.current.timestamp()) + 86400})
+
+        self.assertEqual(denied.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertIn("detail", denied.data)
+        self.assertNotIn(settings.AUTH_ACCESS_COOKIE, denied.cookies)
+        self.assertNotIn(settings.AUTH_REFRESH_COOKIE, denied.cookies)

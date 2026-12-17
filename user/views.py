@@ -20,6 +20,7 @@ from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from .authentication import (
+    LOGIN_AT_CLAIM,
     claim_refresh_token,
     denylist_access_token,
     enforce_csrf,
@@ -36,6 +37,7 @@ from .serializers import (
     ProviderApplicationSerializer,
     RefreshRotationSerializer,
 )
+from .throttles import LoginEmailRateThrottle
 
 logger = logging.getLogger(__name__)
 
@@ -115,12 +117,19 @@ class UserLoginView(generics.GenericAPIView):
     permission_classes = [permissions.AllowAny]
     throttle_scope = "login"
 
+    def get_throttles(self):
+        # Keep the default per-IP/scoped buckets and add the per-account one.
+        return [*super().get_throttles(), LoginEmailRateThrottle()]
+
     def post(self, request, *args, **kwargs):
         enforce_csrf(request)
         serializer = self.get_serializer(data=request.data)
         if serializer.is_valid():
             user = serializer.validated_data["user"]
             refresh = RefreshToken.for_user(user)
+            access = refresh.access_token
+            # Signed anchor for the absolute session lifetime; rotation keeps it.
+            refresh[LOGIN_AT_CLAIM] = int(timezone.now().timestamp())
             response = Response(
                 {
                     "message": "login successful",
@@ -136,7 +145,7 @@ class UserLoginView(generics.GenericAPIView):
                 },
                 status=status.HTTP_200_OK,
             )
-            set_auth_cookies(response, str(refresh.access_token), str(refresh))
+            set_auth_cookies(response, str(access), str(refresh))
             return response
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -253,7 +262,7 @@ class CookieTokenRefreshView(generics.GenericAPIView):
         try:
             # Exactly one concurrent request can claim a given refresh token;
             # the rest get 401 instead of minting parallel token chains.
-            claim_refresh_token(raw_refresh)
+            raw_refresh = claim_refresh_token(raw_refresh)
             serializer = RefreshRotationSerializer(data={"refresh": raw_refresh})
             serializer.is_valid(raise_exception=True)
             tokens = serializer.validated_data

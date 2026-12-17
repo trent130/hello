@@ -168,6 +168,9 @@ REST_FRAMEWORK = {
         "anon": "60/minute",
         "user": "600/hour",
         "login": "5/minute",
+        # Per-account login bucket (in addition to the per-IP "login" scope),
+        # so guessing one account is bounded even from many addresses.
+        "login_email": "5/minute",
         "register": "10/hour",
         "refresh": "30/minute",
         "payment": "5/minute",
@@ -203,6 +206,16 @@ SIMPLE_JWT = {
     "BLACKLIST_AFTER_ROTATION": True,  # Blacklist the rotated token
     "SIGNING_KEY": JWT_SIGNING_KEY,
 }
+
+# Absolute refresh-session lifetime counted from the original login. Rotation
+# preserves the original login claim, so refreshing cannot extend a session
+# past this cap. 0 disables the cap (the sliding REFRESH_TOKEN_LIFETIME alone).
+AUTH_REFRESH_ABSOLUTE_LIFETIME_DAYS = config(
+    "AUTH_REFRESH_ABSOLUTE_LIFETIME_DAYS", default=7, cast=int
+)
+if AUTH_REFRESH_ABSOLUTE_LIFETIME_DAYS < 0:
+    raise ImproperlyConfigured("AUTH_REFRESH_ABSOLUTE_LIFETIME_DAYS must be >= 0.")
+AUTH_REFRESH_ABSOLUTE_LIFETIME = timedelta(days=AUTH_REFRESH_ABSOLUTE_LIFETIME_DAYS)
 
 FCM_DJANGO_SETTINGS = {
     "DEFAULT_FIREBASE_APP": None,

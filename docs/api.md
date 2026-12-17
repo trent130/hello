@@ -28,9 +28,9 @@ source of truth for request/response shapes.
   (`{"email": ["..."]}`); non-field validation errors keep
   `non_field_errors`.
 - **Throttling:** anonymous 60/min, user 600/hour, plus scoped limits for
-  login (5/min), register (10/hour), refresh (30/min), payment (5/min),
-  payment callback (60/min), marketplace writes (30/min) and provider
-  applications (3/day).
+  login (5/min per IP and 5/min per account), register (10/hour), refresh
+  (30/min), payment (5/min), payment callback (60/min), marketplace writes
+  (30/min) and provider applications (3/day).
 - **Trailing slashes** are generally expected (`APPEND_SLASH=True`).
 
 ### Deprecated aliases

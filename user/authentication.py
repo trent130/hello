@@ -17,6 +17,9 @@ from rest_framework.permissions import SAFE_METHODS
 
 ACCESS_DENYLIST_CACHE_PREFIX = "auth:access-denylist:"
 REFRESH_CLAIM_CACHE_PREFIX = "auth:refresh-claim:"
+# Signed epoch-seconds timestamp of the login that started this session.
+# Rotation keeps it, so it anchors the absolute refresh lifetime.
+LOGIN_AT_CLAIM = "login_at"
 
 
 def denylist_access_token(raw_token):
@@ -58,11 +61,34 @@ def is_access_token_denylisted(token):
     return True
 
 
+def check_absolute_refresh_lifetime(refresh):
+    """Reject a refresh token older than the absolute session lifetime.
+
+    The age is counted from the signed login claim (see ``LOGIN_AT_CLAIM``),
+    which rotation preserves, so refreshing within the sliding window cannot
+    extend a session past the cap. A token issued before the claim existed is
+    anchored at its signed ``iat`` instead.
+    """
+    lifetime = settings.AUTH_REFRESH_ABSOLUTE_LIFETIME
+    if not lifetime:
+        return
+    login_at = refresh.payload.get(LOGIN_AT_CLAIM, refresh.payload.get("iat"))
+    if login_at is None:
+        return
+    try:
+        age = refresh.current_time.timestamp() - float(login_at)
+    except (TypeError, ValueError) as exc:
+        raise TokenError("Refresh token has expired") from exc
+    if age >= lifetime.total_seconds():
+        raise TokenError("Refresh token has expired")
+
+
 def claim_refresh_token(raw_token):
     """Atomically claim a refresh token for rotation.
 
-    Returns only for the request that wins the claim; every concurrent request
-    holding the same token gets ``TokenError``, so at most one can rotate it.
+    Returns the verified token to rotate for the request that wins the claim;
+    every concurrent request holding the same token gets ``TokenError``, so at
+    most one can rotate it.
 
     The cache entry (keyed by a hash of the presented token, so a forged token
     cannot block a real one) serialises the common case: one process, or
@@ -92,6 +118,11 @@ def claim_refresh_token(raw_token):
         raise TokenError("Token is blacklisted")
 
     refresh = RefreshToken(raw_token)  # verifies signature, expiry and blacklist
+    check_absolute_refresh_lifetime(refresh)
+    if LOGIN_AT_CLAIM not in refresh:
+        # Legacy token: anchor the cap at its signed issue time so rotation
+        # cannot slide it forward.
+        refresh[LOGIN_AT_CLAIM] = refresh["iat"]
     jti = refresh[api_settings.JTI_CLAIM]
 
     try:
@@ -112,6 +143,8 @@ def claim_refresh_token(raw_token):
                 raise TokenError("Token is blacklisted")
     except IntegrityError as exc:
         raise TokenError("Token is blacklisted") from exc
+
+    return str(refresh)
 
 
 def revoke_refresh_tokens(user):
