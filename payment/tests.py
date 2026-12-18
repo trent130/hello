@@ -262,7 +262,7 @@ class PaymentApiTest(TestCase):
         session.post.assert_called_once()
 
     @override_settings(PAYMENT_PROVIDER="mpesa")
-    @patch("payment.views.get_payment_gateway")
+    @patch("payment.views.intents.get_payment_gateway")
     def test_expired_intent_is_released_before_a_new_attempt(self, gateway):
         gateway.return_value.start.return_value = {
             "status": "processing",
@@ -489,7 +489,7 @@ class PaymentApiTest(TestCase):
         self.assertEqual(intent.status, "cancelled")
         self.assertEqual(intent.failure_reason, "Cancelled by the customer.")
         # The active-intent constraint is released.
-        with patch("payment.views.get_payment_gateway") as gateway:
+        with patch("payment.views.intents.get_payment_gateway") as gateway:
             gateway.return_value.start.return_value = {
                 "status": "processing",
                 "checkout_request_id": "ws_CO_NEXT",
@@ -602,7 +602,7 @@ class PaymentApiTest(TestCase):
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     @override_settings(PAYMENT_PROVIDER="mpesa")
-    @patch("payment.views.get_payment_gateway")
+    @patch("payment.views.intents.get_payment_gateway")
     def test_unexpected_gateway_exception_is_controlled_and_releases_offer(self, gateway):
         gateway.return_value.start.side_effect = RuntimeError("boom from gateway")
         self.client.force_authenticate(self.user)
@@ -634,7 +634,7 @@ class PaymentApiTest(TestCase):
         self.assertEqual(retry.status_code, status.HTTP_201_CREATED)
 
     @override_settings(PAYMENT_PROVIDER="mpesa")
-    @patch("payment.views.get_payment_gateway")
+    @patch("payment.views.intents.get_payment_gateway")
     def test_malformed_gateway_result_is_controlled_and_releases_offer(self, gateway):
         gateway.return_value.start.return_value = None
         self.client.force_authenticate(self.user)
@@ -653,7 +653,7 @@ class PaymentApiTest(TestCase):
         self.assertEqual(intent.checkout_request_id, "")
 
     @override_settings(PAYMENT_PROVIDER="mpesa")
-    @patch("payment.views.get_payment_gateway")
+    @patch("payment.views.intents.get_payment_gateway")
     def test_uncertain_gateway_error_keeps_partial_provider_ids(self, gateway):
         gateway.return_value.start.side_effect = PaymentGatewayError(
             "timeout",
@@ -725,7 +725,7 @@ class PaymentApiTest(TestCase):
 
     @override_settings(PAYMENT_PROVIDER="mpesa")
     @patch("payment.services.MpesaPaymentGateway.confirm", return_value=True)
-    @patch("payment.views.get_payment_gateway")
+    @patch("payment.views.intents.get_payment_gateway")
     def test_late_success_after_cancel_and_retry_never_double_pays(self, gateway, confirm):
         gateway.return_value.start.return_value = {
             "status": "processing",
@@ -771,7 +771,7 @@ class PaymentApiTest(TestCase):
 
     @override_settings(PAYMENT_PROVIDER="mpesa")
     @patch("payment.services.MpesaPaymentGateway.confirm", return_value=True)
-    @patch("payment.views.get_payment_gateway")
+    @patch("payment.views.intents.get_payment_gateway")
     def test_late_success_after_retry_already_succeeded_is_reviewed(self, gateway, confirm):
         gateway.return_value.start.return_value = {
             "status": "processing",
@@ -817,7 +817,7 @@ class PaymentApiTest(TestCase):
 
     @override_settings(PAYMENT_PROVIDER="mpesa")
     @patch("payment.services.MpesaPaymentGateway.confirm", return_value=True)
-    @patch("payment.views.get_payment_gateway")
+    @patch("payment.views.intents.get_payment_gateway")
     def test_late_success_after_expiry_and_retry_is_reviewed(self, gateway, confirm):
         gateway.return_value.start.return_value = {
             "status": "processing",
@@ -1054,7 +1054,7 @@ class PaymentApiTest(TestCase):
         self.assertEqual(confirm.call_count, 1)
 
     @override_settings(PAYMENT_PROVIDER="mpesa")
-    @patch("payment.views.get_payment_gateway")
+    @patch("payment.views.intents.get_payment_gateway")
     def test_reads_do_not_consume_the_payment_write_throttle(self, gateway):
         gateway.return_value.start.return_value = {
             "status": "processing",
