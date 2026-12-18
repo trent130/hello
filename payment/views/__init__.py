@@ -15,31 +15,23 @@ from rest_framework.decorators import throttle_classes
 from rest_framework.response import Response
 from django.utils import timezone
 
-from .models import Payment, PaymentIntent, Transaction
-from .serializers import PaymentIntentSerializer, PaymentSerializer, TransactionSerializer
-from .services import PaymentGatewayError, get_payment_gateway, record_successful_payment
-from .throttles import MpesaCallbackThrottle
+from .common import _phones_match
+from ..models import Payment, PaymentIntent
+from .records import PaymentView, TransactionView
+from ..serializers import PaymentIntentSerializer
+from ..services import PaymentGatewayError, get_payment_gateway, record_successful_payment
+from ..throttles import MpesaCallbackThrottle
+
+__all__ = [
+    "PaymentIntentCancelView",
+    "PaymentIntentView",
+    "PaymentView",
+    "TransactionView",
+    "mpesa_callback",
+]
 
 
 logger = logging.getLogger(__name__)
-
-
-def _phone_digits(value):
-    return "".join(character for character in str(value or "") if character.isdigit())
-
-
-def _phones_match(expected, actual):
-    expected_digits = _phone_digits(expected)
-    actual_digits = _phone_digits(actual)
-    if not expected_digits or not actual_digits:
-        return False
-    if expected_digits == actual_digits:
-        return True
-    return (
-        len(expected_digits) >= 9
-        and len(actual_digits) >= 9
-        and expected_digits[-9:] == actual_digits[-9:]
-    )
 
 
 def _metadata(callback):
@@ -370,31 +362,6 @@ class PaymentIntentCancelView(generics.GenericAPIView):
             "a late success may still arrive and will be reviewed for a refund."
         )
         return Response(data)
-
-
-class PaymentView(generics.ListAPIView):
-    serializer_class = PaymentSerializer
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get_queryset(self):
-        return (
-            Payment.objects.filter(user=self.request.user)
-            .select_related("user", "property_paid_for")
-            .prefetch_related("transactions")
-            .order_by("-added_at")
-        )
-
-
-class TransactionView(generics.ListAPIView):
-    serializer_class = TransactionSerializer
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get_queryset(self):
-        return (
-            Transaction.objects.filter(payment__user=self.request.user)
-            .select_related("payment", "payment__user", "payment__property_paid_for")
-            .order_by("-date_paid")
-        )
 
 
 # Provider callback: authenticated by the opaque URL token and the provider's
