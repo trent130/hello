@@ -3,7 +3,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 from user.models import CustomUser
 from fcm_django.models import FCMDevice
-from .models import (
+from ..models import (
     Favorite,
     Inquiry,
     Notification,
@@ -14,111 +14,12 @@ from .models import (
 )
 
 # from rest_framework.test import APITestCase
-from .serializers import ImageSerializer, PropertySerializer
+from ..serializers import ImageSerializer, PropertySerializer
 from django.test.client import RequestFactory
 from django.core.files.uploadedfile import SimpleUploadedFile
 from unittest.mock import patch
 import struct
 import zlib
-
-
-# Create your tests here.
-class CustomUserTest(TestCase):
-    def setUp(self):
-        self.user = CustomUser.objects.create_user(
-            username="username", email="email@gmail.com", password="password"
-        )
-
-    def test_user_creation(self):
-        self.assertEqual(self.user.email, "email@gmail.com")
-        self.assertNotEqual(self.user.password, "password")  # Password should be hashed
-        self.assertEqual(self.user.username, "username")
-
-
-class PropertyTest(TestCase):
-    def setUp(self):
-        self.user = CustomUser.objects.create_user(
-            username="username", email="example@gmail.com", password="password"
-        )
-        self.property = Property.objects.create(
-            title="test name",
-            description="test description",
-            city="location",
-            status="available",
-            address="test address",
-            price=100000,
-            stock=1,
-        )
-        self.image = Image.objects.create(
-            image="path/to/image.png",
-            image_alt="test image alt",
-            property=self.property,
-        )
-
-    def test_property_creation(self):
-        self.assertEqual(self.property.title, "test name")
-        self.assertEqual(self.property.status, "available")
-
-    def test_str(self):
-        self.assertEqual(str(self.property), "test name")
-
-
-class PropertyFeatureTest(TestCase):
-    def setUp(self):
-        self.property = Property.objects.create(
-            title="test name",
-            description="test description",
-            city="location",
-            address="test address",
-            price=100000,
-        )
-        self.feature = PropertyFeature.objects.create(
-            property=self.property, feature_value=1, feature_name="feature 1"
-        )
-
-    def test_feature_creation(self):
-        self.assertEqual(self.feature.feature_name, "feature 1")
-        self.assertEqual(self.feature.feature_value, 1)
-
-    def test_str(self):
-        self.assertEqual(str(self.feature), "feature 1")
-
-
-# class property_feature_test(TestCase):
-#     def setUp(self):
-#         self.user = CustomUser.objects.create(
-#             email = 'example@gmail.com',
-#             password = 'password',
-#             username='username',
-#         )
-
-#         self.image = Image.objects.create(
-#             image = 'image.png',
-#             image_alt = 'test image alt'
-#         )
-
-#         self.property = Property.objects.create(
-#             title ='test name',
-#             description = 'test description',
-#             city = 'location',
-#             status = 'available',
-#             image = self.image,
-#             landlord = self.user,
-#         )
-
-#         self.features = PropertyFeature.objects.create(
-#             property = self.property,
-#             property_name = 'test name',
-#             property_value = '3'
-#         )
-
-#     def feature_addition_test(self):
-#         self.assertEqual(self.features.property.title, 'test name')
-#         self.assertEqual(self.features.proprty_name, 'test name')
-#         self.assertEqual(self.property.property_value, '3')
-
-#     def feature_str_test(self):
-#         self.assertEqual(self.features.property_name, 'test name')
 
 
 class PropertySerializerTest(TestCase):
@@ -932,7 +833,10 @@ class SoldListingStatusLockTest(TestCase):
             username="lock-provider", email="lock-provider@example.com", password="password123"
         )
         self.staff = CustomUser.objects.create_user(
-            username="lock-staff", email="lock-staff@example.com", password="password123", is_staff=True
+            username="lock-staff",
+            email="lock-staff@example.com",
+            password="password123",
+            is_staff=True,
         )
         self.property = Property.objects.create(
             title="Locked home",
@@ -1158,9 +1062,7 @@ class NotificationEmailSafetyApiTest(TestCase):
     def test_inquiry_creation_survives_an_email_failure(self):
         self.client.force_authenticate(self.seeker)
 
-        with patch(
-            "listing.notifications.send_mail", side_effect=ValueError("bad header")
-        ):
+        with patch("listing.notifications.send_mail", side_effect=ValueError("bad header")):
             with self.assertLogs("listing.notifications", level="ERROR"):
                 with self.captureOnCommitCallbacks(execute=True):
                     response = self.client.post(
@@ -1170,9 +1072,7 @@ class NotificationEmailSafetyApiTest(TestCase):
                     )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertTrue(
-            Inquiry.objects.filter(property=self.property, seeker=self.seeker).exists()
-        )
+        self.assertTrue(Inquiry.objects.filter(property=self.property, seeker=self.seeker).exists())
 
     def test_provider_inquiry_update_survives_an_email_failure(self):
         inquiry = Inquiry.objects.create(
@@ -1180,9 +1080,7 @@ class NotificationEmailSafetyApiTest(TestCase):
         )
         self.client.force_authenticate(self.provider)
 
-        with patch(
-            "listing.notifications.send_mail", side_effect=ValueError("bad header")
-        ):
+        with patch("listing.notifications.send_mail", side_effect=ValueError("bad header")):
             with self.captureOnCommitCallbacks(execute=True):
                 response = self.client.patch(
                     f"/api/v1/provider/inquiries/{inquiry.pk}/",
@@ -1203,9 +1101,7 @@ class NotificationEmailSafetyApiTest(TestCase):
         )
         self.client.force_authenticate(self.provider)
 
-        with patch(
-            "listing.notifications.send_mail", side_effect=ValueError("bad header")
-        ):
+        with patch("listing.notifications.send_mail", side_effect=ValueError("bad header")):
             with self.captureOnCommitCallbacks(execute=True):
                 response = self.client.patch(
                     f"/api/v1/provider/offers/{offer.pk}/",
