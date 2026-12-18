@@ -66,8 +66,8 @@ staged diff, excluding the generated paths above). Binary files are ignored.
 
 A move counts as both an addition and a deletion. To split a large module,
 commit it in slices: each commit moves one cohesive group (for example add
-`payment/tests/test_callbacks.py`, remove those methods from
-`payment/tests/__init__.py`, adjust imports) instead of one 2,700-line dump.
+`payment/tests/test_callbacks.py`, remove those methods from the original
+`payment/tests.py`, adjust imports) instead of one 2,700-line dump.
 Pure renames are detected by Git and count as zero changed lines.
 
 ## Enable the hooks
