@@ -83,6 +83,7 @@ them and no `.env` exists.
 | Full backend suite | `make test` | all tests pass |
 | Coverage ratchet | `make coverage` | total coverage >= 80% (baseline 80.89%; never lower it) |
 | OpenAPI schema | `make schema-check` | `docs/openapi.yaml` is unchanged after regeneration |
+| Line limits | `make line-guard` | no code file over 500 lines |
 | Frontend lint | `make frontend-lint` | `No ESLint warnings or errors` |
 | Frontend types | `make frontend-types` | no output |
 | Frontend build | `make frontend-build` | build succeeds |
@@ -163,6 +164,10 @@ blacklisted. Do not weaken cookie, CSRF or throttle settings.
 
 - Follow the global operating policy. Keep changes narrowly scoped and
   preserve existing conventions; no repo-wide "cleanup" passes.
+- Respect the line limits: at most 500 lines per code file and 1,000 changed
+  lines per commit. Split oversized modules into a package named after the
+  original module (`foo.py` -> `foo/`), never loose sibling files. See
+  `docs/line-limits.md`.
 - Adding a setting? Update `.env.example` (and `frontend/.env.example` for
   frontend variables) in the same change.
 - Bug fix? Add regression coverage. Behavior change? Update the affected docs.

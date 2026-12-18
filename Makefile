@@ -16,7 +16,8 @@ export DEBUG ?= True
 endif
 
 .PHONY: check migrate-check test test-app coverage lint fmt schema schema-check \
-	frontend-lint frontend-names frontend-types frontend-build frontend-check e2e verify
+	frontend-lint frontend-names frontend-types frontend-build frontend-check e2e verify \
+	line-guard precommit-install
 
 check:  ## Django system checks
 	$(PYTHON) manage.py check
@@ -72,4 +73,11 @@ frontend-check: frontend-lint frontend-names frontend-types frontend-build  ## F
 e2e:
 	cd frontend && E2E_API_PORT=$${E2E_API_PORT:-8000} E2E_WEB_PORT=$${E2E_WEB_PORT:-3100} npx playwright test
 
-verify: check migrate-check lint schema-check test frontend-check  ## Everything CI runs
+line-guard:  ## Full-tree audit of the line limits (500/file, see docs/line-limits.md)
+	$(PYTHON) scripts/check_line_limits.py --all
+
+precommit-install:  ## Install pre-commit and enable the git hooks (needs network once)
+	$(PYTHON) -m pip install pre-commit
+	$(PYTHON) -m pre_commit install
+
+verify: check migrate-check lint schema-check line-guard test frontend-check  ## Everything CI runs

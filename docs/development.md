@@ -48,6 +48,7 @@ make frontend-lint    # next lint
 make frontend-types   # tsc --noEmit
 make frontend-build   # next build
 make frontend-check   # lint + types + build
+make line-guard       # 500-line file cap (docs/line-limits.md)
 make verify           # everything above
 ```
 
@@ -67,9 +68,11 @@ cd frontend && npx tsc --noEmit
   `E,F,I,UP,B,DJ`) and coverage. `E501` is ignored because the backend has not
   been reformatted as a whole; app-scoped per-file ignores document existing
   debt.
-- `.pre-commit-config.yaml` runs ruff, ruff-format, whitespace/EOF checks and
-  frontend ESLint. Install with
-  `.venv/bin/pip install pre-commit && .venv/bin/pre-commit install`.
+- `.pre-commit-config.yaml` runs ruff, ruff-format, whitespace/EOF checks,
+  frontend ESLint and the line-limit guards (500 lines per code file, 1,000
+  changed lines per commit - see [line-limits.md](line-limits.md)). Install
+  with `make precommit-install`
+  (`.venv/bin/pip install pre-commit && .venv/bin/pre-commit install`).
 - `.editorconfig` sets LF, UTF-8 and indentation (4 spaces Python, 2 elsewhere).
 
 ## Environment
@@ -81,8 +84,10 @@ the same change.
 
 ## Tests
 
-Backend tests live in `<app>/tests.py` and use Django's test runner. Run a
-targeted app or label while iterating, the full suite before finishing:
+Backend tests live in `<app>/tests/` packages (split into themed
+`test_*.py` modules, with shared fixtures in helper/base modules) and use
+Django's test runner. Run a targeted app or label while iterating, the full
+suite before finishing:
 
 ```bash
 make test-app APP=payment

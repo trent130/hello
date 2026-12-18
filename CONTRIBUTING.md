@@ -56,6 +56,7 @@ feasible. `make` wraps these commands and supplies development
 | Frontend lint | `make frontend-lint` |
 | Frontend types | `make frontend-types` |
 | Frontend build | `make frontend-build` |
+| Line limits | `make line-guard` |
 
 Notes:
 

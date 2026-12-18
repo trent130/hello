@@ -26,3 +26,18 @@ repos:
         language: system
         files: ^frontend/.*\.(ts|tsx|js|jsx|mjs)$
         pass_filenames: false
+
+      # Line limits: 500 lines per code file, 1000 changed lines per commit.
+      # Exclusions, grandfathering and bypasses are documented in
+      # docs/line-limits.md.
+      - id: line-limit-file-size
+        name: line limit (500 lines per code file)
+        entry: python scripts/check_line_limits.py
+        language: system
+        files: \.(py|ts|tsx|js|jsx|mjs|cjs|css|sh)$
+      - id: line-limit-diff-size
+        name: line limit (1000 changed lines per commit)
+        entry: python scripts/check_line_limits.py --diff
+        language: system
+        pass_filenames: false
+        always_run: true

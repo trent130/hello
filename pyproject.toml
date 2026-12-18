@@ -40,6 +40,7 @@ omit = [
     ".venv/*",
     "*/migrations/*",
     "*/tests.py",
+    "*/tests/*",
     "frontend/*",
     "manage.py",
     "main/asgi.py",
