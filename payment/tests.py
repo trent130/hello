@@ -290,7 +290,7 @@ class PaymentApiTest(TestCase):
         gateway.return_value.start.assert_called_once()
 
     @override_settings(PAYMENT_PROVIDER="mpesa")
-    @patch("payment.views.get_payment_gateway")
+    @patch("payment.views.callback.get_payment_gateway")
     def test_late_success_callback_after_expiry_is_reconciled(self, gateway):
         gateway.return_value.confirm.return_value = True
         intent = self._intent(
