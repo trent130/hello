@@ -1,14 +1,28 @@
+from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema, inline_serializer
 from fcm_django.models import FCMDevice
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
-from django.shortcuts import get_object_or_404
-from django.db import IntegrityError, transaction
-from django.utils import timezone
 
-from ..models import Favorite, Inquiry, Notification, Property, PropertyOffer
+from ..models import Notification, Property, PropertyOffer
 from ..notifications import queue_notification_email, queue_push_notification
 from ..permissions import IsApprovedProvider
+from ..serializers import (
+    FCMDeviceSerializer,
+    NotificationMiniSerializer,
+    PropertyOfferSerializer,
+    PropertyOfferStatusSerializer,
+)
+from .favorites import FavoriteListView, FavoriteToggleView
+from .inquiries import (
+    InquiryCreateView,
+    ProviderInquiryListView,
+    ProviderInquiryUpdateView,
+    SeekerInquiryListView,
+)
 from .properties import (
     PROPERTY_PREFETCHES,
     PropertyDetailView,
@@ -17,148 +31,21 @@ from .properties import (
     ProviderPropertyListCreateView,
     filter_visible_properties,
 )
-from ..serializers import (
-    FavoriteSerializer,
-    InquirySerializer,
-    InquiryStatusSerializer,
-    PropertyOfferSerializer,
-    PropertyOfferStatusSerializer,
-    NotificationMiniSerializer,
-    FCMDeviceSerializer,
-)
 
 __all__ = [
     "PROPERTY_PREFETCHES",
+    "FavoriteListView",
+    "FavoriteToggleView",
+    "InquiryCreateView",
     "PropertyDetailView",
     "PropertyListCreateView",
     "PropertyModerationView",
+    "ProviderInquiryListView",
+    "ProviderInquiryUpdateView",
     "ProviderPropertyListCreateView",
+    "SeekerInquiryListView",
     "filter_visible_properties",
 ]
-
-
-
-
-class FavoriteToggleView(generics.GenericAPIView):
-    permission_classes = [permissions.IsAuthenticated]
-    serializer_class = FavoriteSerializer
-    throttle_scope = "marketplace_write"
-
-    def post(self, request, slug):
-        property_instance = get_object_or_404(Property, slug=slug, moderation_status="published")
-        favorite, created = Favorite.objects.get_or_create(
-            user=request.user, property=property_instance
-        )
-        return Response(
-            self.get_serializer(favorite).data,
-            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
-        )
-
-    def delete(self, request, slug):
-        deleted, _ = Favorite.objects.filter(
-            user=request.user,
-            property__slug=slug,
-        ).delete()
-        if not deleted:
-            return Response({"detail": "Favorite not found."}, status=status.HTTP_404_NOT_FOUND)
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
-
-class FavoriteListView(generics.ListAPIView):
-    permission_classes = [permissions.IsAuthenticated]
-    serializer_class = FavoriteSerializer
-
-    def get_queryset(self):
-        visible_properties = filter_visible_properties(Property.objects.all(), self.request.user)
-        return (
-            Favorite.objects.filter(user=self.request.user, property__in=visible_properties)
-            .select_related("property__created_by")
-            .prefetch_related(
-                "property__images",
-                "property__features",
-            )
-        )
-
-
-class InquiryCreateView(generics.CreateAPIView):
-    permission_classes = [permissions.IsAuthenticated]
-    serializer_class = InquirySerializer
-    throttle_scope = "marketplace_write"
-
-    def create(self, request, *args, **kwargs):
-        property_instance = get_object_or_404(
-            Property,
-            slug=kwargs["slug"],
-            moderation_status="published",
-        )
-        if property_instance.created_by_id == request.user.id:
-            return Response(
-                {"detail": "You cannot inquire about your own listing."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        with transaction.atomic():
-            inquiry = serializer.save(property=property_instance, seeker=request.user)
-            if property_instance.created_by_id:
-                message = f"New inquiry received for {property_instance.title}."
-                Notification.objects.create(
-                    user=property_instance.created_by,
-                    message=message,
-                )
-                queue_notification_email(
-                    subject=f"New inquiry for {property_instance.title}",
-                    message=f"A seeker sent a new {inquiry.inquiry_type} request.",
-                    recipient_list=[property_instance.created_by.email],
-                )
-                queue_push_notification(property_instance.created_by, message)
-        return Response(self.get_serializer(inquiry).data, status=status.HTTP_201_CREATED)
-
-
-class SeekerInquiryListView(generics.ListAPIView):
-    permission_classes = [permissions.IsAuthenticated]
-    serializer_class = InquirySerializer
-
-    def get_queryset(self):
-        return Inquiry.objects.filter(seeker=self.request.user).select_related("property", "seeker")
-
-
-class ProviderInquiryListView(generics.ListAPIView):
-    permission_classes = [IsApprovedProvider]
-    serializer_class = InquirySerializer
-
-    def get_queryset(self):
-        queryset = Inquiry.objects.select_related("property", "seeker")
-        if self.request.user.is_staff:
-            return queryset
-        return queryset.filter(property__created_by=self.request.user)
-
-
-class ProviderInquiryUpdateView(generics.UpdateAPIView):
-    permission_classes = [IsApprovedProvider]
-    serializer_class = InquiryStatusSerializer
-    lookup_url_kwarg = "pk"
-    throttle_scope = "marketplace_write"
-
-    def get_queryset(self):
-        queryset = Inquiry.objects.all()
-        if self.request.user.is_staff:
-            return queryset
-        return queryset.filter(property__created_by=self.request.user)
-
-    def perform_update(self, serializer):
-        inquiry = serializer.save()
-        message = f"The provider replied to your inquiry about {inquiry.property.title}."
-        Notification.objects.create(
-            user=inquiry.seeker,
-            message=message,
-        )
-        queue_notification_email(
-            subject=f"Update on your inquiry for {inquiry.property.title}",
-            message=inquiry.provider_response or f"Your inquiry status is now {inquiry.status}.",
-            recipient_list=[inquiry.seeker.email],
-        )
-        queue_push_notification(inquiry.seeker, message)
 
 
 def expire_property_offers(queryset):
