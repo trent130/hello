@@ -24,7 +24,7 @@
     "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-hook-form": "^7.53.1",
+    "react-hook-form": "^7.93.0",
     "sharp": "^0.35.6",
     "tailwind-merge": "^3.7.3"
   },
